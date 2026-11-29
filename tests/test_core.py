@@ -213,9 +213,12 @@ def test_executive_summary_and_html_export(tmp_path):
 # H. End-to-End Importer & Evaluation Benchmark
 def test_import_scan_reports_end_to_end(tmp_path):
     from vulnsage.importer import import_scan_reports
+    repo_root = Path(__file__).resolve().parent.parent
+    nmap_path = repo_root / "examples" / "sample_nmap.xml"
+    openvas_path = repo_root / "examples" / "sample_openvas.xml"
     rep = import_scan_reports(
-        nmap_path="examples/sample_nmap.xml",
-        openvas_path="examples/sample_openvas.xml",
+        nmap_path=str(nmap_path),
+        openvas_path=str(openvas_path),
         output_dir=tmp_path
     )
     assert len(rep["findings"]) > 0
