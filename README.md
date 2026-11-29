@@ -86,6 +86,40 @@ VulnSage checks for installed tools and skips unavailable adapters. Install only
 
 OpenVAS integration currently supports importing a Greenbone report XML export. It does not configure or launch a Greenbone server automatically. Masscan, WhatWeb and Dirsearch are not automatically launched in this MVP; this avoids assuming tool-version-specific flags or running high-volume scans without an operator-selected profile.
 
+## Core Capabilities & Methodologies
+
+### A. Confidence-Based Correlation Model
+VulnSage replaces naive merging with a confidence-graded relationship model that preserves all original raw observations:
+- **Same asset + same CVE (`strong_match`):** Corroborated cross-scanner findings merged with boosted confidence ($\ge 0.90$).
+- **Same asset + same port + same service + compatible vulnerability (`possible_match`):** Related service disclosures grouped for operator confirmation.
+- **Same asset + same service only (`keep_separate`):** Distinct vulnerabilities on the same service remain independent (prevents false merges).
+- **Conflicting scanner results (`conflicting_results`):** Contradictory evidence (e.g. open vs closed, divergent severity $\ge 3.5$) is automatically flagged with `triage: "flag_for_analyst_review"`.
+
+### B. 6-Factor Risk Prioritisation
+An explainable, auditable scoring formula combining technical severity, exploitation likelihood, and asset criticality:
+$$\text{Raw Base Score} = \text{CVSS}_{\le 35} + \text{EPSS}_{\le 25} + \text{KEV}_{20} + \text{Exposure}_{10} + \text{Criticality}_{\le 10}$$
+$$\text{Final Score} = \min\left(100.0,\, \text{Raw Base Score} \times (0.70 + 0.30 \times \text{Confidence})\right)$$
+
+| Factor | Metric | Weight / Max Points | Assessment |
+| :--- | :--- | :--- | :--- |
+| **CVSS** | Technical Severity (0.0–10.0) | 35 pts | Impact on CIA triad |
+| **EPSS** | Exploitation Likelihood (0.0–1.0) | 25 pts | Probability of active weaponization |
+| **CISA KEV** | Known Exploited Vulnerability | 20 pts | Active weaponization in the wild |
+| **Exposure** | Internet-facing vs Internal | 10 pts | Attack surface accessibility |
+| **Asset Criticality** | Critical / High / Medium / Low | 10 / 7 / 4 / 1 pts | Organizational value of the host |
+| **Evidence Quality** | Multi-source corroboration | $\times (0.70 - 1.00)$ | Confidence multiplier |
+
+### C. Cryptographic Evidence Integrity & Chain of Custody
+- **Raw Evidence Vault:** Untouched scanner payloads preserved under `reports/raw_evidence/` with acquisition timestamps (UTC) and source tool versions.
+- **Append-Only Audit Ledger:** An immutable, hash-chained ledger (`reports/audit_ledger.jsonl`) cryptographically records all ingestion, correlation, and review events.
+- **Tamper Verification:** Built-in `vulnsage verify-integrity` verifies SHA-256 block hash continuity from genesis to head.
+
+### D. Analyst Verification Workflow
+Enables human-in-the-loop triage directly from the CLI or Web Dashboard:
+- Classify findings as **Confirmed**, **False Positive**, **Needs Investigation**, **Accepted Risk**, or **Remediated**.
+- Records who made the decision (`analyst`), when (`timestamp_utc`), and why (`justification`).
+- All triage updates are recorded into the append-only cryptographic audit ledger.
+
 ## Architecture
 
 ```text
@@ -118,13 +152,6 @@ Scope file + explicit confirmation
               v
        JSON assessment report
 ```
-
-## Proposed research questions
-
-1. Does evidence-aware correlation reduce duplicate analyst review compared with a raw union of scanner findings?
-2. Does temporal comparison identify meaningful exposure changes that a single scan misses?
-3. Does a transparent score combining technical severity, exploitation context, exposure and evidence confidence improve triage ordering over CVSS-only ordering?
-4. What is the precision/recall trade-off when conservative correlation rules are applied to heterogeneous scanner outputs?
 
 ## Evaluation plan
 
@@ -186,15 +213,7 @@ VulnSage-Intelligence-Engine/
 
 See `research/RESEARCH_GAP.md` for the literature-to-design mapping.
 
-## Roadmap
 
-- [ ] Authenticated scan support with secrets supplied through environment variables only.
-- [ ] Greenbone API integration and task lifecycle management.
-- [ ] NVD/EPSS/KEV enrichment with cached, timestamped source data.
-- [ ] HTML dashboard and analyst review workflow.
-- [ ] Asset relationship graph visualisation.
-- [ ] Benchmark dataset and reproducible evaluation paper.
-- [ ] SARIF export and CI integration.
 
 ## Security
 

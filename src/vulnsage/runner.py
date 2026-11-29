@@ -2,6 +2,7 @@ import shutil
 import subprocess
 import logging
 from pathlib import Path
+from .integrity import save_raw_evidence_file, AuditLedger
 
 logger = logging.getLogger("vulnsage.runner")
 
@@ -60,7 +61,22 @@ def run_nmap(target: str, output_dir: Path) -> Path | None:
         logger.error(f"Failed to execute Nmap for target {target}: {exc}")
         return None
 
-    return output if output.exists() and output.stat().st_size > 0 else None
+    if output.exists() and output.stat().st_size > 0:
+        # Preserve untouched raw scanner output in evidence vault
+        try:
+            content = output.read_bytes()
+            meta = save_raw_evidence_file(content, source="nmap", target=target, evidence_dir=output_dir / "raw_evidence")
+            ledger = AuditLedger(output_dir / "audit_ledger.jsonl")
+            ledger.append_event(
+                event_type="RAW_EVIDENCE_ACQUIRED",
+                actor="runner:nmap",
+                data={"target": target, "file_name": meta["file_name"], "sha256": meta["sha256"], "size_bytes": meta["size_bytes"]}
+            )
+        except Exception as exc:
+            logger.warning(f"Failed to archive raw evidence: {exc}")
+        return output
+
+    return None
 
 def run_amass(target: str, output_dir: Path) -> Path | None:
     if not tool_available("amass"):
@@ -81,13 +97,24 @@ def run_amass(target: str, output_dir: Path) -> Path | None:
         logger.error(f"Failed to execute Amass for target {target}: {exc}")
         return None
 
-    return output if output.exists() and output.stat().st_size > 0 else None
+    if output.exists() and output.stat().st_size > 0:
+        try:
+            content = output.read_bytes()
+            meta = save_raw_evidence_file(content, source="amass", target=target, evidence_dir=output_dir / "raw_evidence")
+            ledger = AuditLedger(output_dir / "audit_ledger.jsonl")
+            ledger.append_event(
+                event_type="RAW_EVIDENCE_ACQUIRED",
+                actor="runner:amass",
+                data={"target": target, "file_name": meta["file_name"], "sha256": meta["sha256"], "size_bytes": meta["size_bytes"]}
+            )
+        except Exception:
+            pass
+        return output
+
+    return None
 
 def run_masscan(target: str, output_dir: Path) -> Path | None:
-    # Masscan is deliberately not auto-run by default: it is high-volume and
-    # requires operator-selected rate/interface configuration.
     return None
 
 def run_optional_tool(name: str, target: str, output_dir: Path) -> None:
-    # Placeholder registry: avoid guessing flags across tool versions.
     return None

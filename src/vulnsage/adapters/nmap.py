@@ -9,7 +9,6 @@ logger = logging.getLogger("vulnsage.adapters.nmap")
 def _recover_ports_from_raw_text(text: str, asset: str) -> list[Observation]:
     """Fallback self-repair parser: extracts open ports via regex when XML is truncated/malformed."""
     observations = []
-    # Match port patterns like <port protocol="tcp" portid="80"><state state="open"
     pattern = re.compile(
         r'<port\s+[^>]*protocol="(?P<proto>[^"]+)"\s+portid="(?P<port>\d+)"[^>]*>.*?'
         r'<state\s+[^>]*state="open"[^>]*>.*?'
@@ -24,10 +23,17 @@ def _recover_ports_from_raw_text(text: str, asset: str) -> list[Observation]:
         version = m.group("ver") or ""
         evidence = f"TCP/{port} open; {name} {product} {version}".strip()
         observations.append(Observation(
-            asset=asset, title=f"Open service: {name}",
-            source="nmap", evidence=evidence, observed_at=utc_now(),
+            asset=asset,
+            title=f"Open service: {name}",
+            source="nmap",
+            evidence=evidence,
+            observed_at=utc_now(),
             service=f"{proto}/{port}/{name}",
-            confidence=0.85, details={"port": port, "protocol": proto, "recovered_via": "regex_fallback"}
+            port=port,
+            protocol=proto,
+            tool_version="nmap (recovered)",
+            confidence=0.85,
+            details={"port": port, "protocol": proto, "product": product, "version": version, "recovered_via": "regex_fallback"}
         ))
     return observations
 
@@ -39,11 +45,11 @@ def parse_nmap_xml(path: str) -> list[Observation]:
 
     try:
         root = ET.parse(path).getroot()
+        nmap_version = root.attrib.get("version", "unknown")
     except (ET.ParseError, OSError) as exc:
         logger.warning(f"XML parse error in '{path}': {exc}. Attempting resilient regex recovery...")
         try:
             raw_content = p.read_text(encoding="utf-8", errors="replace")
-            # Extract target IP if possible
             addr_match = re.search(r'<address\s+[^>]*addr="(?P<addr>[^"]+)"', raw_content)
             asset = addr_match.group("addr") if addr_match else p.stem.replace("nmap_", "")
             recovered = _recover_ports_from_raw_text(raw_content, asset)
@@ -68,11 +74,21 @@ def parse_nmap_xml(path: str) -> list[Observation]:
             name = service.attrib.get("name", "unknown") if service is not None else "unknown"
             product = service.attrib.get("product", "") if service is not None else ""
             version = service.attrib.get("version", "") if service is not None else ""
-            evidence = f"TCP/{port.attrib.get('portid')} open; {name} {product} {version}".strip()
+            portid = port.attrib.get("portid", "")
+            proto = port.attrib.get("protocol", "tcp")
+            evidence = f"TCP/{portid} open; {name} {product} {version}".strip()
+
             observations.append(Observation(
-                asset=asset, title=f"Open service: {name}",
-                source="nmap", evidence=evidence, observed_at=utc_now(),
-                service=f"tcp/{port.attrib.get('portid')}/{name}",
-                confidence=0.9, details={"port": port.attrib.get("portid"), "protocol": port.attrib.get("protocol")}
+                asset=asset,
+                title=f"Open service: {name}",
+                source="nmap",
+                evidence=evidence,
+                observed_at=utc_now(),
+                service=f"{proto}/{portid}/{name}",
+                port=portid,
+                protocol=proto,
+                tool_version=f"nmap {nmap_version}",
+                confidence=0.90,
+                details={"port": portid, "protocol": proto, "product": product, "version": version}
             ))
     return observations

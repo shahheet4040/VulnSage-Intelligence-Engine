@@ -13,10 +13,12 @@ from .ui import DASHBOARD_HTML
 from ..cli import demo as run_demo_cli, assess as run_assess_cli
 from ..runner import diagnose_tools
 from ..scope import ScopeError
+from ..review import record_review, load_reviews, apply_reviews_to_report
+from ..integrity import AuditLedger
 
 logger = logging.getLogger("vulnsage.web")
 
-app = FastAPI(title="VulnSage Intelligence Engine", version="0.1.0")
+app = FastAPI(title="VulnSage Intelligence Engine", version="0.2.0")
 REPORTS_DIR = Path("reports")
 
 class ScopePayload(BaseModel):
@@ -25,6 +27,12 @@ class ScopePayload(BaseModel):
     targets: list[str]
     excluded_targets: list[str] = []
     confirmed: bool = True
+
+class ReviewPayload(BaseModel):
+    group_id: str
+    status: str
+    analyst: str
+    notes: str = ""
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
@@ -37,7 +45,7 @@ def list_reports() -> dict[str, list[str]]:
     if not REPORTS_DIR.exists():
         REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     files = sorted(
-        [p.name for p in REPORTS_DIR.glob("*.json")],
+        [p.name for p in REPORTS_DIR.glob("*.json") if not p.name.startswith("analyst_reviews")],
         key=lambda name: (not name.startswith("latest"), name),
         reverse=False
     )
@@ -45,14 +53,17 @@ def list_reports() -> dict[str, list[str]]:
 
 @app.get("/api/reports/{filename}")
 def get_report(filename: str) -> dict[str, Any]:
-    """Fetch the contents of a specific assessment report."""
-    safe_name = Path(filename).name  # Prevent directory traversal
+    """Fetch the contents of a specific assessment report with latest analyst reviews merged."""
+    safe_name = Path(filename).name
     report_file = REPORTS_DIR / safe_name
     if not report_file.exists():
         raise HTTPException(status_code=404, detail="Report not found")
     try:
         content = report_file.read_text(encoding="utf-8", errors="replace")
-        return json.loads(content)
+        data = json.loads(content)
+        # Always merge live analyst reviews
+        data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+        return data
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to read report: {exc}")
 
@@ -62,7 +73,8 @@ def trigger_demo() -> dict[str, Any]:
     try:
         run_demo_cli(str(REPORTS_DIR))
         demo_path = REPORTS_DIR / "vulnsage_demo_report.json"
-        return json.loads(demo_path.read_text(encoding="utf-8"))
+        data = json.loads(demo_path.read_text(encoding="utf-8"))
+        return apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Demo execution failed: {exc}")
 
@@ -72,7 +84,6 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
     if not payload.confirmed:
         raise HTTPException(status_code=400, detail="Explicit confirmation (--confirm-scope) is required.")
 
-    # Write temporary scope file
     temp_scope = REPORTS_DIR / ".active_scope.json"
     temp_scope.write_text(json.dumps({
         "authorised_by": payload.authorised_by,
@@ -85,7 +96,8 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
         run_assess_cli(str(temp_scope), confirmed=True, out=str(REPORTS_DIR))
         latest = REPORTS_DIR / "latest_report.json"
         if latest.exists():
-            return json.loads(latest.read_text(encoding="utf-8"))
+            data = json.loads(latest.read_text(encoding="utf-8"))
+            return apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
         raise HTTPException(status_code=500, detail="Assessment finished but latest_report.json was not created.")
     except ScopeError as exc:
         raise HTTPException(status_code=400, detail=f"Scope validation error: {exc}")
@@ -98,15 +110,59 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
             except OSError:
                 pass
 
+@app.post("/api/findings/review")
+def submit_finding_review(payload: ReviewPayload) -> dict[str, Any]:
+    """Record an analyst verification decision for a finding."""
+    try:
+        record = record_review(
+            group_id=payload.group_id,
+            status=payload.status,
+            analyst=payload.analyst,
+            notes=payload.notes,
+            reports_dir=REPORTS_DIR
+        )
+        return {"status": "success", "review": record}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to record review: {exc}")
+
+@app.get("/api/integrity")
+def check_integrity() -> dict[str, Any]:
+    """Verify chain-of-custody audit ledger."""
+    ledger = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
+    result = ledger.verify_chain()
+    return result
+
+@app.get("/api/ledger")
+def get_ledger_blocks() -> dict[str, Any]:
+    """Retrieve the recent blocks in the tamper-evident audit ledger."""
+    ledger_file = REPORTS_DIR / "audit_ledger.jsonl"
+    if not ledger_file.exists():
+        AuditLedger(ledger_file)
+    blocks = []
+    try:
+        with open(ledger_file, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    blocks.append(json.loads(line))
+        return {"blocks": blocks[-30:]}  # Return most recent 30 blocks
+    except Exception as exc:
+        return {"blocks": [], "error": str(exc)}
+
 @app.get("/api/doctor")
 def get_diagnostics() -> dict[str, Any]:
     """Return live system health diagnostics."""
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     tools = diagnose_tools()
+    ledger = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
+    ledger_status = ledger.verify_chain()
     return {
         "python_version": py_ver,
         "reports_dir": str(REPORTS_DIR.resolve()),
-        "tools": tools
+        "tools": tools,
+        "ledger_verified": ledger_status["valid"],
+        "ledger_blocks": ledger_status.get("total_blocks", 0)
     }
 
 @app.post("/api/doctor/repair")
@@ -115,6 +171,8 @@ def repair_snapshots() -> dict[str, Any]:
     repaired = 0
     if REPORTS_DIR.exists():
         for json_file in REPORTS_DIR.glob("*.json"):
+            if json_file.name == "analyst_reviews.json":
+                continue
             try:
                 content = json_file.read_text(encoding="utf-8", errors="replace")
                 if content.strip():
@@ -132,7 +190,7 @@ def start_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool =
     """Launch the VulnSage web interface."""
     url = f"http://{host}:{port}"
     print("=" * 65)
-    print(f"  VulnSage Intelligence Engine - Web Dashboard")
+    print(f"  VulnSage Intelligence Engine - Web Dashboard v0.2.0")
     print(f"  Access URL: {url}")
     print(f"  Press CTRL+C to stop the server")
     print("=" * 65)

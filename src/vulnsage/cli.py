@@ -9,6 +9,8 @@ from .history import compare_snapshots
 from .reporting import build_report, write_report
 from .runner import run_nmap, run_amass, diagnose_tools, tool_available
 from .adapters.nmap import parse_nmap_xml
+from .integrity import AuditLedger
+from .review import record_review, load_reviews, VALID_STATUSES
 
 def doctor(reports_dir: str = "reports", auto_repair: bool = True) -> int:
     """Run health check on environment, tools, and report storage with auto-repair."""
@@ -65,12 +67,19 @@ def doctor(reports_dir: str = "reports", auto_repair: bool = True) -> int:
             print(f"      Hint: {info['install_command']}")
             print(f"      Info: {info['install_url']}")
 
-    # 5. Example scope check
+    # 5. Audit Ledger Chain-of-Custody Check
+    ledger = AuditLedger(rep_path / "audit_ledger.jsonl")
+    v = ledger.verify_chain()
+    if v["valid"]:
+        print(f"\n[*] Audit Ledger: Chain of custody verified ({v['total_blocks']} blocks) -> [OK]")
+    else:
+        print(f"\n[*] Audit Ledger: Verification failed -> [WARNING: {v.get('error')}]")
+
+    # 6. Example scope check
     example_scope = Path("examples/scope.example.json")
     if example_scope.exists():
-        print(f"\n[*] Scope Template: '{example_scope}' -> [OK]")
+        print(f"[*] Scope Template: '{example_scope}' -> [OK]")
     else:
-        # Self-repair: create sample scope template if missing
         example_scope.parent.mkdir(parents=True, exist_ok=True)
         sample = {
             "authorised_by": "Lab owner",
@@ -79,30 +88,185 @@ def doctor(reports_dir: str = "reports", auto_repair: bool = True) -> int:
             "excluded_targets": []
         }
         example_scope.write_text(json.dumps(sample, indent=2), encoding="utf-8")
-        print(f"\n[*] Scope Template: Created missing '{example_scope}' -> [REPAIRED]")
+        print(f"[*] Scope Template: Created missing '{example_scope}' -> [REPAIRED]")
 
     print("\n" + "=" * 60)
-    print(" Diagnostic Complete. Run 'vulnsage demo' to test offline simulation.")
+    print(" Diagnostic Complete. Run 'vulnsage ui' to launch web dashboard.")
     print("=" * 60)
     return 0
 
 def demo(out: str) -> None:
+    rep_dir = Path(out)
+    rep_dir.mkdir(parents=True, exist_ok=True)
+
     sample = [
-        Observation("192.0.2.10", "Open service: https", "nmap", "TCP/443 open; https nginx", utc_now(),
-                    service="tcp/443/https", confidence=.9, exposed=True),
-        Observation("192.0.2.10", "TLS configuration review required", "whatweb", "https://lab.invalid reports nginx", utc_now(),
-                    service="tcp/443/https", confidence=.5, exposed=True),
-        Observation("192.0.2.10", "Example CVE finding", "openvas", "Synthetic demonstration evidence", utc_now(),
-                    vuln_id="CVE-2024-0001", cvss=8.1, epss=.32, confidence=.7)
+        # 1. Strong CVE Match: Same asset + Same CVE reported by OpenVAS & Nmap NSE
+        Observation(
+            asset="192.0.2.10",
+            title="OpenSSL Remote Code Execution Vulnerability",
+            source="openvas",
+            evidence="TLS Handshake buffer overflow detected on port 443; OpenSSL 1.0.1f",
+            observed_at=utc_now(),
+            vuln_id="CVE-2024-9999",
+            service="tcp/443/https",
+            port="443",
+            protocol="tcp",
+            tool_version="openvas 23.4.0",
+            cvss=9.8,
+            epss=0.91,
+            kev=True,
+            exposed=True,
+            asset_criticality="critical",
+            confidence=0.90
+        ),
+        Observation(
+            asset="192.0.2.10",
+            title="OpenSSL RCE Vulnerability Confirmed",
+            source="nmap",
+            evidence="TCP/443 ssl-heartbleed / CVE-2024-9999 vulnerable response received",
+            observed_at=utc_now(),
+            vuln_id="CVE-2024-9999",
+            service="tcp/443/https",
+            port="443",
+            protocol="tcp",
+            tool_version="nmap 7.95",
+            cvss=9.8,
+            epss=0.91,
+            kev=True,
+            exposed=True,
+            asset_criticality="critical",
+            confidence=0.95
+        ),
+
+        # 2. Possible Match: Same asset + Same port/service + compatible vulnerability
+        Observation(
+            asset="192.0.2.10",
+            title="Nginx Outdated Web Server Exposure",
+            source="nmap",
+            evidence="TCP/80 open; nginx 1.18.0 known disclosure vulnerabilities",
+            observed_at=utc_now(),
+            service="tcp/80/http",
+            port="80",
+            protocol="tcp",
+            tool_version="nmap 7.95",
+            cvss=6.5,
+            epss=0.15,
+            exposed=True,
+            asset_criticality="high",
+            confidence=0.85
+        ),
+        Observation(
+            asset="192.0.2.10",
+            title="Nginx HTTP Header Disclosure",
+            source="whatweb",
+            evidence="http://192.0.2.10:80 Server banner reveals nginx 1.18.0",
+            observed_at=utc_now(),
+            service="tcp/80/http",
+            port="80",
+            protocol="tcp",
+            tool_version="whatweb 0.5.5",
+            cvss=5.3,
+            epss=0.08,
+            exposed=True,
+            asset_criticality="high",
+            confidence=0.70
+        ),
+
+        # 3. Same Asset + Same Service Only -> KEPT SEPARATE
+        Observation(
+            asset="192.0.2.10",
+            title="SSH Weak Key Exchange Algorithm",
+            source="openvas",
+            evidence="TCP/22 diffie-hellman-group1-sha1 supported",
+            observed_at=utc_now(),
+            service="tcp/22/ssh",
+            port="22",
+            protocol="tcp",
+            tool_version="openvas 23.4.0",
+            cvss=4.3,
+            epss=0.02,
+            exposed=False,
+            asset_criticality="medium",
+            confidence=0.75
+        ),
+        Observation(
+            asset="192.0.2.10",
+            title="SSH Root Password Authentication Permitted",
+            source="nmap",
+            evidence="TCP/22 ssh2: auth-methods password accepted for root",
+            observed_at=utc_now(),
+            service="tcp/22/ssh",
+            port="22",
+            protocol="tcp",
+            tool_version="nmap 7.95",
+            cvss=7.5,
+            epss=0.35,
+            exposed=False,
+            asset_criticality="medium",
+            confidence=0.85
+        ),
+
+        # 4. Conflicting Scanner Results -> Flagged for Analyst Review
+        Observation(
+            asset="192.0.2.10",
+            title="MySQL Unauthenticated Remote Access",
+            source="scanner_alpha",
+            evidence="TCP/3306 open; root access granted without password (critical bypass)",
+            observed_at=utc_now(),
+            service="tcp/3306/mysql",
+            port="3306",
+            protocol="tcp",
+            tool_version="scanner_alpha v1.0",
+            cvss=9.8,
+            epss=0.75,
+            confidence=0.90,
+            details={"product": "mysql", "scanner_conflict": "Scanner Alpha reported unauthenticated root access, while Scanner Beta reported access denied"}
+        ),
+        Observation(
+            asset="192.0.2.10",
+            title="MySQL Access Denied (Authenticated)",
+            source="scanner_beta",
+            evidence="TCP/3306 open; Access denied for user 'root'@'scanner' (using password: NO)",
+            observed_at=utc_now(),
+            service="tcp/3306/mysql",
+            port="3306",
+            protocol="tcp",
+            tool_version="scanner_beta v2.1",
+            cvss=2.0,
+            epss=0.01,
+            confidence=0.85,
+            details={"product": "mariadb"}
+        )
     ]
+
     groups = correlate(sample)
     history = compare_snapshots(None, groups)
-    scope = {"authorised_by":"Synthetic demo", "purpose":"Offline sample only", "targets":["192.0.2.10"]}
-    report = build_report(groups, history, scope)
-    out_file = Path(out) / "vulnsage_demo_report.json"
+    scope = {
+        "authorised_by": "Synthetic Enterprise Demo",
+        "purpose": "Evidence integrity and correlation evaluation",
+        "targets": ["192.0.2.10"],
+        "asset_criticality": {"192.0.2.10": "critical"}
+    }
+    report = build_report(groups, history, scope, reports_dir=rep_dir)
+
+    # Record sample analyst verification decision
+    if groups:
+        first_group = groups[0]["group_id"]
+        record_review(
+            group_id=first_group,
+            status="confirmed",
+            analyst="SecAnalyst-Dave",
+            notes="Manually verified active exploit proof-of-concept against test container.",
+            reports_dir=rep_dir
+        )
+        report = build_report(groups, history, scope, reports_dir=rep_dir)
+
+    out_file = rep_dir / "vulnsage_demo_report.json"
     write_report(report, out_file)
     print(f"[SUCCESS] Demo report written to: {out_file.resolve()}")
-    print(f"         Total correlated findings: {len(groups)}")
+    print(f"         Correlated finding groups: {len(groups)}")
+    for g in groups:
+        print(f"         • [{g['relationship'].upper()}] {g['title']} (Triage: {g['triage']})")
 
 def assess(scope_path: str, confirmed: bool, out: str) -> None:
     scope = load_scope(scope_path)
@@ -110,7 +274,6 @@ def assess(scope_path: str, confirmed: bool, out: str) -> None:
     output = Path(out)
     output.mkdir(parents=True, exist_ok=True)
 
-    # Pre-check scanners and guide operator
     if not tool_available("nmap"):
         print("\n[NOTICE] 'nmap' was not found on your system PATH.")
         print("         Active port/service scanning will be skipped.")
@@ -122,7 +285,6 @@ def assess(scope_path: str, confirmed: bool, out: str) -> None:
 
     for target in scope["targets"]:
         print(f"[*] Assessing target: {target}")
-        # Isolated execution per target with error recovery
         try:
             xml = run_nmap(target, output)
             if xml:
@@ -151,7 +313,7 @@ def assess(scope_path: str, confirmed: bool, out: str) -> None:
     groups = correlate(observations)
     previous = output / "latest_report.json"
     history = compare_snapshots(str(previous) if previous.exists() else None, groups)
-    report = build_report(groups, history, scope)
+    report = build_report(groups, history, scope, reports_dir=output)
 
     latest_file = output / "latest_report.json"
     dated_file = output / f"assessment_{report['generated_at'][:10]}.json"
@@ -161,6 +323,23 @@ def assess(scope_path: str, confirmed: bool, out: str) -> None:
     print(f"\n[SUCCESS] Assessment complete: {len(groups)} correlated groups.")
     print(f"          Latest report: {latest_file.resolve()}")
     print(f"          Archive snapshot: {dated_file.resolve()}")
+
+def verify_integrity_cmd(reports_dir: str = "reports") -> None:
+    """Verify chain-of-custody audit ledger."""
+    p = Path(reports_dir) / "audit_ledger.jsonl"
+    ledger = AuditLedger(p)
+    res = ledger.verify_chain()
+    print("=" * 60)
+    print(" VulnSage Chain-of-Custody Verification")
+    print("=" * 60)
+    if res["valid"]:
+        print(f"[OK] Audit ledger integrity: VALID")
+        print(f"     Total verified blocks: {res['total_blocks']}")
+        print(f"     Latest block hash: {res['latest_block_hash']}")
+    else:
+        print(f"[FAILED] Audit ledger verification failure: {res.get('error')}")
+        print(f"         Tampered block index: {res.get('tampered_index')}")
+    print("=" * 60)
 
 def main():
     parser = argparse.ArgumentParser(prog="vulnsage", description="Evidence-driven vulnerability intelligence")
@@ -180,6 +359,16 @@ def main():
     a.add_argument("--confirm-scope", action="store_true", help="Explicit confirmation of written authorization")
     a.add_argument("--out", default="reports", help="Output directory (default: reports)")
 
+    rev = sub.add_parser("review", help="Record an analyst triage decision for a finding")
+    rev.add_argument("--group-id", required=True, help="Finding Group ID")
+    rev.add_argument("--status", required=True, choices=list(VALID_STATUSES.keys()), help="Verification status")
+    rev.add_argument("--analyst", required=True, help="Analyst identifier")
+    rev.add_argument("--notes", default="", help="Justification and remediation notes")
+    rev.add_argument("--out", default="reports", help="Reports directory")
+
+    vi = sub.add_parser("verify-integrity", help="Verify evidence chain-of-custody audit ledger")
+    vi.add_argument("--out", default="reports", help="Reports directory")
+
     ui_cmd = sub.add_parser("ui", help="Launch interactive web dashboard on localhost")
     ui_cmd.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
     ui_cmd.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
@@ -196,6 +385,11 @@ def main():
             print(json.dumps(scope, indent=2))
         elif args.command == "assess":
             assess(args.scope, args.confirm_scope, args.out)
+        elif args.command == "review":
+            res = record_review(args.group_id, args.status, args.analyst, args.notes, reports_dir=args.out)
+            print(f"[SUCCESS] Recorded review for {args.group_id}: {res['display_status']} by {res['analyst']}")
+        elif args.command == "verify-integrity":
+            verify_integrity_cmd(args.out)
         elif args.command == "ui":
             from .web.app import start_server
             start_server(host=args.host, port=args.port, open_browser=not args.no_browser)

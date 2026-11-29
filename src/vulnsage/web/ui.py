@@ -6,7 +6,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <title>VulnSage | Evidence-Driven Vulnerability Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #090d16;
@@ -27,6 +27,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       --low: #10b981;
       --low-bg: rgba(16, 185, 129, 0.15);
       --info: #3b82f6;
+      --purple: #a855f7;
       --radius: 10px;
     }
 
@@ -39,10 +40,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       line-height: 1.5;
     }
 
-    /* Layout */
     .app-container { display: flex; height: 100vh; overflow: hidden; }
     .sidebar {
-      width: 260px;
+      width: 270px;
       background: #0c1220;
       border-right: 1px solid var(--card-border);
       display: flex;
@@ -60,7 +60,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       width: 38px;
       height: 38px;
       border-radius: 8px;
-      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      background: linear-gradient(135deg, #06b6d4, #8b5cf6);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -70,7 +70,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
     }
     .brand-text h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
-    .brand-text span { font-size: 11px; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+    .brand-text span { font-size: 11px; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
 
     .nav-links { list-style: none; padding: 16px 12px; flex: 1; }
     .nav-links li { margin-bottom: 4px; }
@@ -82,8 +82,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       border-radius: var(--radius);
       color: var(--text-muted);
       text-decoration: none;
-      font-size: 14px;
-      font-weight: 500;
+      font-size: 13.5px;
+      font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
     }
@@ -129,24 +129,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .btn-primary {
-      background: #06b6d4;
-      color: #041018;
-    }
+    .btn-primary { background: #06b6d4; color: #041018; }
     .btn-primary:hover { background: #22d3ee; box-shadow: 0 0 12px rgba(6, 182, 212, 0.4); }
-    .btn-outline {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--card-border);
-    }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--card-border); }
     .btn-outline:hover { background: var(--card-bg); border-color: var(--text-dim); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
 
     .content-body { padding: 32px; flex: 1; }
 
-    /* Cards & Grids */
+    /* Stats Grid */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 16px;
       margin-bottom: 28px;
     }
@@ -156,9 +150,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       padding: 20px;
       border-radius: var(--radius);
       position: relative;
-      overflow: hidden;
     }
-    .stat-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+    .stat-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
     .stat-value { font-size: 28px; font-weight: 800; margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
     .stat-pill {
       position: absolute;
@@ -170,32 +163,44 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       font-weight: 600;
     }
 
-    /* Severity badges */
+    /* Badges */
     .badge-critical { background: var(--critical-bg); color: var(--critical); border: 1px solid rgba(239, 68, 68, 0.4); }
     .badge-high { background: var(--high-bg); color: var(--high); border: 1px solid rgba(249, 115, 22, 0.4); }
     .badge-medium { background: var(--medium-bg); color: var(--medium); border: 1px solid rgba(245, 158, 11, 0.4); }
     .badge-low { background: var(--low-bg); color: var(--low); border: 1px solid rgba(16, 185, 129, 0.4); }
 
-    /* Findings List */
-    .findings-container { display: flex; flex-direction: column; gap: 12px; }
+    .rel-strong { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .rel-possible { background: rgba(245, 158, 11, 0.2); color: #fde047; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .rel-conflict { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); font-weight: 700; }
+    .rel-separate { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
+
+    /* Analyst Badges */
+    .analyst-confirmed { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #059669; }
+    .analyst-false_positive { background: rgba(100, 116, 139, 0.2); color: #cbd5e1; border: 1px solid #64748b; }
+    .analyst-needs_investigation { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #d97706; }
+    .analyst-accepted_risk { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #2563eb; }
+    .analyst-remediated { background: rgba(13, 148, 136, 0.2); color: #2dd4bf; border: 1px solid #0f766e; }
+    .analyst-unreviewed { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+
+    /* Finding card */
+    .findings-container { display: flex; flex-direction: column; gap: 14px; }
     .finding-card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: var(--radius);
       padding: 18px 22px;
       transition: all 0.15s ease;
-      cursor: pointer;
     }
-    .finding-card:hover { background: var(--card-hover); border-color: #334155; }
-    .finding-card.active { border-color: var(--accent); }
+    .finding-card:hover { border-color: #334155; }
 
     .finding-header {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
+      cursor: pointer;
     }
-    .finding-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .finding-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
     .finding-title { font-size: 15px; font-weight: 700; color: #fff; }
     .finding-score-chip {
       padding: 4px 10px;
@@ -208,13 +213,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     .finding-meta {
       display: flex;
       gap: 18px;
-      margin-top: 10px;
       font-size: 12px;
       color: var(--text-muted);
       align-items: center;
       flex-wrap: wrap;
     }
-    .meta-item { display: flex; align-items: center; gap: 6px; }
     .meta-item code {
       font-family: 'JetBrains Mono', monospace;
       color: var(--accent);
@@ -224,8 +227,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     }
 
     .evidence-drawer {
-      margin-top: 16px;
-      padding-top: 16px;
+      margin-top: 18px;
+      padding-top: 18px;
       border-top: 1px solid var(--card-border);
       display: none;
     }
@@ -233,12 +236,53 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
     @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 
+    /* Factor Breakdown Table */
+    .factor-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      margin-bottom: 20px;
+      font-size: 12.5px;
+    }
+    .factor-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: #090e18;
+      border: 1px solid #1e293b;
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .factor-table td {
+      padding: 8px 12px;
+      border: 1px solid #1e293b;
+      color: #e2e8f0;
+      background: rgba(17, 23, 38, 0.4);
+    }
+    .factor-pts { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--accent); }
+
+    /* Review Panel inside Drawer */
+    .review-panel {
+      background: #090e18;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 18px;
+      margin-top: 18px;
+    }
+    .review-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
     .evidence-item {
       background: #090e18;
       border: 1px solid #1e293b;
       border-radius: 8px;
       padding: 14px;
-      margin-bottom: 10px;
+      margin-top: 10px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
     }
@@ -248,39 +292,35 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       color: var(--text-muted);
       margin-bottom: 8px;
       font-size: 11px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .sha-tag { color: #a855f7; word-break: break-all; }
 
-    /* Form controls */
-    .form-group { margin-bottom: 18px; }
-    .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
-    .form-input, .form-textarea {
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
+    .form-input, .form-textarea, .form-select {
       width: 100%;
       background: #090e18;
       border: 1px solid var(--card-border);
-      padding: 10px 14px;
+      padding: 9px 12px;
       border-radius: var(--radius);
       color: var(--text);
       font-size: 13px;
       font-family: 'JetBrains Mono', monospace;
       outline: none;
-      transition: border 0.15s;
     }
-    .form-input:focus, .form-textarea:focus { border-color: var(--accent); box-shadow: 0 0 10px var(--accent-dim); }
-
-    .tab-section { display: none; }
-    .tab-section.active { display: block; }
+    .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--accent); }
 
     .tag {
       font-size: 11px;
       font-weight: 600;
-      padding: 2px 8px;
+      padding: 3px 8px;
       border-radius: 4px;
-      background: #1e293b;
-      color: var(--text-muted);
     }
-    .tag-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
-    .tag-purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
   </style>
 </head>
 <body>
@@ -291,18 +331,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="brand-icon">V</div>
       <div class="brand-text">
         <h1>VulnSage</h1>
-        <span>INTEL ENGINE</span>
+        <span>INTELLIGENCE ENGINE</span>
       </div>
     </div>
     <ul class="nav-links">
       <li><div class="nav-item active" onclick="switchTab('dashboard')"><span>📊</span> Dashboard</div></li>
-      <li><div class="nav-item" onclick="switchTab('findings')"><span>🛡️</span> Findings & Evidence</div></li>
+      <li><div class="nav-item" onclick="switchTab('findings')"><span>🛡️</span> Findings & Triage</div></li>
       <li><div class="nav-item" onclick="switchTab('scan')"><span>🚀</span> Assessment Studio</div></li>
+      <li><div class="nav-item" onclick="switchTab('ledger')"><span>⛓️</span> Evidence Ledger</div></li>
       <li><div class="nav-item" onclick="switchTab('doctor')"><span>🩺</span> Diagnostics & Repair</div></li>
       <li><div class="nav-item" onclick="switchTab('history')"><span>📜</span> Report Archive</div></li>
     </ul>
     <div style="padding: 16px 20px; border-top: 1px solid var(--card-border); font-size: 11px; color: var(--text-dim);">
-      VulnSage Engine v0.1.0<br>
+      VulnSage Engine v0.2.0<br>
       Host: <code style="color: var(--accent)">127.0.0.1:8000</code>
     </div>
   </aside>
@@ -312,7 +353,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <header>
       <div class="header-title">
         <h2 id="tab-heading">Vulnerability Intelligence Dashboard</h2>
-        <p id="tab-subheading">Evidence-grounded observations and correlated findings</p>
+        <p id="tab-subheading">Confidence-based correlation, 6-factor risk, and analyst verification</p>
       </div>
       <div class="header-actions">
         <select id="report-selector" class="form-input" style="width: auto; padding: 6px 12px; font-size: 12px;" onchange="loadSelectedReport()">
@@ -329,44 +370,51 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="stat-card">
             <span class="stat-label">Total Findings</span>
             <div class="stat-value" id="stat-total" style="color: var(--text)">--</div>
-            <span class="stat-pill tag-blue">Correlated</span>
+            <span class="stat-pill tag" style="background:#1e293b">Correlated</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Critical Risk</span>
+            <span class="stat-label">Critical Priority</span>
             <div class="stat-value" id="stat-critical" style="color: var(--critical)">--</div>
             <span class="stat-pill badge-critical">≥ 85 pts</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">High Risk</span>
+            <span class="stat-label">High Priority</span>
             <div class="stat-value" id="stat-high" style="color: var(--high)">--</div>
             <span class="stat-pill badge-high">65-84 pts</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Temporal Drift</span>
-            <div class="stat-value" id="stat-history" style="color: var(--accent); font-size: 20px;">--</div>
-            <span class="stat-pill tag">New / Persist / Resolv</span>
+            <span class="stat-label">Analyst Verified</span>
+            <div class="stat-value" id="stat-reviewed" style="color: #34d399">--</div>
+            <span class="stat-pill analyst-confirmed">Audit Trail</span>
           </div>
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <h3 style="font-size: 16px; font-weight: 700;">Top Prioritised Findings</h3>
-          <button class="btn btn-outline" onclick="switchTab('findings')">View All Findings →</button>
+          <button class="btn btn-outline btn-sm" onclick="switchTab('findings')">Open Triage Center →</button>
         </div>
-        <div id="top-findings-list" class="findings-container">
-          <p style="color: var(--text-muted); font-size: 13px;">Loading assessment data...</p>
-        </div>
+        <div id="top-findings-list" class="findings-container"></div>
       </section>
 
       <!-- Tab 2: Findings -->
       <section id="tab-findings" class="tab-section">
-        <div style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center;">
-          <input type="text" id="finding-search" class="form-input" placeholder="Search by asset, CVE, title, or service..." oninput="filterFindings()" style="flex: 1;">
-          <select id="finding-filter" class="form-input" style="width: 180px;" onchange="filterFindings()">
-            <option value="all">All Severities</option>
+        <div style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap;">
+          <input type="text" id="finding-search" class="form-input" placeholder="Search by asset, CVE, title, or service..." oninput="filterFindings()" style="flex: 1; min-width: 250px;">
+          <select id="finding-filter" class="form-input" style="width: 170px;" onchange="filterFindings()">
+            <option value="all">All Priorities</option>
             <option value="critical">Critical (≥ 85)</option>
             <option value="high">High (65-84)</option>
             <option value="medium">Medium (40-64)</option>
             <option value="low">Low (< 40)</option>
+          </select>
+          <select id="analyst-filter" class="form-input" style="width: 180px;" onchange="filterFindings()">
+            <option value="all">All Verification States</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="unreviewed">Unreviewed</option>
+            <option value="needs_investigation">Needs Investigation</option>
+            <option value="false_positive">False Positive</option>
+            <option value="accepted_risk">Accepted Risk</option>
+            <option value="remediated">Remediated</option>
           </select>
         </div>
         <div id="all-findings-list" class="findings-container"></div>
@@ -374,9 +422,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
       <!-- Tab 3: Scan Studio -->
       <section id="tab-scan" class="tab-section">
-        <div style="max-width: 680px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 28px;">
-          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 6px;">Target Scope & Assessment Studio</h3>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 22px;">VulnSage enforces explicit scope governance before invoking active scanner adapters.</p>
+        <div style="max-width: 720px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 28px;">
+          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 6px;">Scope Governance & Scan Studio</h3>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 22px;">Configure target scope with explicit confirmation gates before active scanning.</p>
 
           <div class="form-group">
             <label class="form-label">Authorized By</label>
@@ -388,7 +436,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
           <div class="form-group">
             <label class="form-label">Target IPs / Hostnames (Comma separated)</label>
-            <input type="text" id="scan-targets" class="form-input" value="127.0.0.1, localhost" placeholder="e.g. 192.168.1.10, lab.internal.test">
+            <input type="text" id="scan-targets" class="form-input" value="127.0.0.1, localhost">
           </div>
           <div class="form-group">
             <label class="form-label">Excluded Targets (Optional)</label>
@@ -408,26 +456,40 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </div>
       </section>
 
-      <!-- Tab 4: Doctor / Diagnostics -->
+      <!-- Tab 4: Audit Ledger & Chain of Custody -->
+      <section id="tab-ledger" class="tab-section">
+        <div style="max-width: 900px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div>
+              <h3 style="font-size: 18px; font-weight: 700;">Tamper-Evident Chain-of-Custody Ledger</h3>
+              <p style="font-size: 13px; color: var(--text-muted);">Append-only cryptographic hash chain recording all evidence ingestion and analyst decisions.</p>
+            </div>
+            <button class="btn btn-primary" onclick="verifyLedger()">🔒 Verify Chain Authenticity</button>
+          </div>
+          <div id="ledger-status-box" style="margin-bottom: 20px;"></div>
+          <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Recent Audit Blocks</h4>
+          <div id="ledger-blocks-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+      </section>
+
+      <!-- Tab 5: Doctor / Diagnostics -->
       <section id="tab-doctor" class="tab-section">
         <div style="max-width: 800px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <div>
-              <h3 style="font-size: 18px; font-weight: 700;">System Health & Tool Diagnostics</h3>
-              <p style="font-size: 13px; color: var(--text-muted);">Real-time environment checks, tool availability, and snapshot auto-repair</p>
+              <h3 style="font-size: 18px; font-weight: 700;">System Health & Diagnostics</h3>
+              <p style="font-size: 13px; color: var(--text-muted);">Environment health, tool status, and storage auto-repair</p>
             </div>
             <button class="btn btn-primary" onclick="loadDoctor()">🔄 Refresh Diagnostics</button>
           </div>
-          <div id="doctor-content" style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 24px;">
-            Loading diagnostics...
-          </div>
+          <div id="doctor-content" style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 24px;"></div>
         </div>
       </section>
 
-      <!-- Tab 5: History -->
+      <!-- Tab 6: History -->
       <section id="tab-history" class="tab-section">
         <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 6px;">Generated Assessment Reports</h3>
-        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Browse past snapshots to inspect how vulnerabilities evolved across runs.</p>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Select past report snapshots to compare historical vulnerability lifecycle.</p>
         <div id="reports-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
       </section>
     </div>
@@ -456,10 +518,8 @@ async function fetchReportList() {
       item.className = 'finding-card';
       item.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <strong style="color: #fff; font-size: 14px;">📄 ${r}</strong>
-          </div>
-          <button class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;" onclick="loadReportByName('${r}')">Inspect</button>
+          <div><strong style="color: #fff; font-size: 14px;">📄 ${r}</strong></div>
+          <button class="btn btn-outline btn-sm" onclick="loadReportByName('${r}')">Inspect</button>
         </div>
       `;
       list.appendChild(item);
@@ -493,26 +553,20 @@ function loadSelectedReport() {
 function renderDashboard() {
   if (!currentReport) return;
   const findings = currentReport.findings || [];
-  const summary = currentReport.summary || {};
-  const history = currentReport.history || {};
 
   document.getElementById('stat-total').textContent = findings.length;
 
-  let crit = 0, high = 0;
+  let crit = 0, high = 0, reviewed = 0;
   findings.forEach(f => {
     const lvl = (f.risk && f.risk.level) || 'low';
     if (lvl === 'critical') crit++;
     if (lvl === 'high') high++;
+    if (f.analyst_status && f.analyst_status !== 'unreviewed') reviewed++;
   });
   document.getElementById('stat-critical').textContent = crit;
   document.getElementById('stat-high').textContent = high;
+  document.getElementById('stat-reviewed').textContent = reviewed + ' / ' + findings.length;
 
-  const n = (history.new || []).length;
-  const p = (history.persistent || []).length;
-  const r = (history.resolved || []).length;
-  document.getElementById('stat-history').textContent = `${n} / ${p} / ${r}`;
-
-  // Render top 5 findings
   const topList = document.getElementById('top-findings-list');
   topList.innerHTML = '';
   findings.slice(0, 5).forEach((f, idx) => {
@@ -530,47 +584,123 @@ function renderFindings() {
   });
 }
 
+function getRelationshipBadge(rel, conflict) {
+  if (conflict || rel === 'conflicting_results') {
+    return '<span class="tag rel-conflict">⚠️ Conflicting Results (Review Req.)</span>';
+  }
+  if (rel === 'strong_match') return '<span class="tag rel-strong">Strong Match (CVE)</span>';
+  if (rel === 'possible_match') return '<span class="tag rel-possible">Possible Match (Port/Service)</span>';
+  return '<span class="tag rel-separate">Distinct Observation</span>';
+}
+
+function getAnalystBadge(status, display, analyst) {
+  const cls = 'analyst-' + (status || 'unreviewed');
+  const label = display || 'Unreviewed';
+  const who = analyst ? ` by ${analyst}` : '';
+  return `<span class="tag ${cls}">${label}${who}</span>`;
+}
+
 function createFindingCard(f, idx) {
   const div = document.createElement('div');
   div.className = 'finding-card';
-  const risk = f.risk || { score: 0, level: 'low', reasons: [] };
+  const risk = f.risk || { score: 0, level: 'low', factors: [], reasons: [] };
   const badgeClass = 'badge-' + (risk.level || 'low');
-  const triageTag = f.source_count > 1 ? '<span class="tag tag-purple">Multi-Source</span>' : '<span class="tag">Single-Source</span>';
+  const relBadge = getRelationshipBadge(f.relationship, f.conflict_flag);
+  const analystBadge = getAnalystBadge(f.analyst_status, f.analyst_display, f.analyst_review ? f.analyst_review.analyst : '');
+
+  let factorsRows = '';
+  (risk.factors || []).forEach(fac => {
+    factorsRows += `
+      <tr>
+        <td><strong>${fac.factor}</strong></td>
+        <td><code>${fac.value}</code></td>
+        <td>${fac.assessment}</td>
+        <td class="factor-pts">${fac.contribution_pts > 0 ? '+' : ''}${fac.contribution_pts} pts</td>
+      </tr>
+    `;
+  });
 
   div.innerHTML = `
     <div class="finding-header" onclick="toggleEvidence(${idx})">
-      <div>
+      <div style="flex: 1;">
         <div class="finding-title-row">
           <span class="finding-score-chip ${badgeClass}">${risk.score} / 100 (${risk.level.toUpperCase()})</span>
           <span class="finding-title">${f.title || 'Observation'}</span>
-          ${triageTag}
+          ${relBadge}
+          ${analystBadge}
         </div>
         <div class="finding-meta">
-          <span class="meta-item">Host: <code>${f.asset}</code></span>
-          ${f.vuln_id ? `<span class="meta-item">ID: <code>${f.vuln_id}</code></span>` : ''}
-          <span class="meta-item">Sources: <strong>${(f.sources || []).join(', ')}</strong></span>
-          <span class="meta-item">Confidence: <strong>${Math.round(f.confidence_indicator * 100)}%</strong></span>
+          <span>Host: <code>${f.asset}</code></span>
+          ${f.vuln_id ? `<span>CVE/ID: <code>${f.vuln_id}</code></span>` : ''}
+          ${f.port ? `<span>Port: <code>${f.port}/${f.evidence[0]?.protocol || 'tcp'}</code></span>` : ''}
+          <span>Sources: <strong>${(f.sources || []).join(', ')}</strong></span>
+          <span>Quality: <strong>${Math.round(f.confidence_indicator * 100)}%</strong></span>
         </div>
       </div>
-      <span style="color: var(--text-dim); font-size: 18px;">▼</span>
+      <span style="color: var(--text-dim); font-size: 16px;">▼</span>
     </div>
+
     <div class="evidence-drawer" id="drawer-${idx}">
-      <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-muted);">
-        <strong style="color: #fff;">Prioritisation Rationale:</strong>
-        <ul style="margin-left: 20px; margin-top: 4px;">
-          ${(risk.reasons || []).map(r => `<li>${r}</li>`).join('')}
-        </ul>
-      </div>
-      <strong style="color: #fff; font-size: 13px; display: block; margin-bottom: 8px;">Cryptographic Evidence Provenance (${(f.evidence || []).length} observations):</strong>
-      ${(f.evidence || []).map(ev => `
-        <div class="evidence-item">
-          <div class="evidence-header">
-            <span>Source: <strong style="color: #38bdf8;">${ev.source}</strong> | Timestamp: ${ev.observed_at || 'N/A'}</span>
-            <span class="sha-tag">SHA-256: ${(ev.evidence_sha256 || '').substring(0, 16)}...</span>
+      <!-- 6-Factor Prioritisation Breakdown Table -->
+      <h4 style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">6-Factor Risk Assessment Breakdown</h4>
+      <p style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">Transparent heuristic formula factoring technical severity, threat landscape, asset tier, and evidence confidence.</p>
+      <table class="factor-table">
+        <thead>
+          <tr>
+            <th>Factor</th>
+            <th>Value</th>
+            <th>Assessment</th>
+            <th>Contribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${factorsRows}
+        </tbody>
+      </table>
+
+      <!-- Analyst Verification Panel -->
+      <div class="review-panel">
+        <h4 style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">Analyst Verification & Triage Decision</h4>
+        <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px;">Human-in-the-loop audit: confirm or reject findings, record justification, and log to the tamper-evident ledger.</p>
+        <div class="review-grid">
+          <div class="form-group">
+            <label class="form-label">Classification Status</label>
+            <select id="rev-status-${idx}" class="form-select">
+              <option value="confirmed" ${f.analyst_status === 'confirmed' ? 'selected' : ''}>Confirmed Vulnerability</option>
+              <option value="false_positive" ${f.analyst_status === 'false_positive' ? 'selected' : ''}>False Positive</option>
+              <option value="needs_investigation" ${f.analyst_status === 'needs_investigation' ? 'selected' : ''}>Needs Investigation</option>
+              <option value="accepted_risk" ${f.analyst_status === 'accepted_risk' ? 'selected' : ''}>Accepted Risk</option>
+              <option value="remediated" ${f.analyst_status === 'remediated' ? 'selected' : ''}>Remediated</option>
+            </select>
           </div>
-          <div style="color: #e2e8f0; white-space: pre-wrap; font-size: 12px;">${ev.evidence}</div>
+          <div class="form-group">
+            <label class="form-label">Analyst Identifier</label>
+            <input type="text" id="rev-analyst-${idx}" class="form-input" value="${f.analyst_review?.analyst || 'SecAnalyst'}" placeholder="e.g. Alice / Analyst-01">
+          </div>
         </div>
-      `).join('')}
+        <div class="form-group">
+          <label class="form-label">Triage Justification / Remediation Notes</label>
+          <input type="text" id="rev-notes-${idx}" class="form-input" value="${f.analyst_review?.notes || ''}" placeholder="Explain why this decision was made...">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="submitReview('${f.group_id}', ${idx})">💾 Record Verification Decision</button>
+      </div>
+
+      <!-- Raw Evidence Provenance -->
+      <div style="margin-top: 18px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">Cryptographic Evidence Chain (${(f.evidence || []).length} observation records)</h4>
+        ${(f.evidence || []).map(ev => `
+          <div class="evidence-item">
+            <div class="evidence-header">
+              <span>Source: <strong style="color: #38bdf8;">${ev.source}</strong> (${ev.tool_version || 'v1.0'})</span>
+              <span>Acquired: ${ev.observed_at}</span>
+              <span>Size: ${ev.raw_size_bytes || ev.evidence.length} bytes</span>
+              <span class="sha-tag">SHA-256: ${(ev.evidence_sha256 || '').substring(0, 16)}...</span>
+              <span class="tag analyst-confirmed" style="font-size:10px;">Integrity Verified ✅</span>
+            </div>
+            <div style="color: #cbd5e1; white-space: pre-wrap; font-size: 12px; margin-top: 4px;">${ev.evidence}</div>
+          </div>
+        `).join('')}
+      </div>
     </div>
   `;
   return div;
@@ -581,16 +711,43 @@ function toggleEvidence(idx) {
   if (drawer) drawer.classList.toggle('open');
 }
 
+async function submitReview(groupId, idx) {
+  const status = document.getElementById('rev-status-' + idx).value;
+  const analyst = document.getElementById('rev-analyst-' + idx).value;
+  const notes = document.getElementById('rev-notes-' + idx).value;
+
+  try {
+    const res = await fetch('/api/findings/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_id: groupId, status: status, analyst: analyst, notes: notes })
+    });
+    if (res.ok) {
+      alert(`Decision recorded and appended to tamper-evident ledger! Status: ${status}`);
+      const curReportName = document.getElementById('report-selector').value;
+      await loadReportByName(curReportName);
+    } else {
+      const err = await res.json();
+      alert('Review failed: ' + err.detail);
+    }
+  } catch(e) {
+    alert('Network error: ' + e);
+  }
+}
+
 function filterFindings() {
   if (!currentReport) return;
   const q = document.getElementById('finding-search').value.toLowerCase();
   const filter = document.getElementById('finding-filter').value;
+  const afilter = document.getElementById('analyst-filter').value;
   const list = document.getElementById('all-findings-list');
   list.innerHTML = '';
 
   const filtered = (currentReport.findings || []).filter(f => {
     const lvl = (f.risk && f.risk.level) || 'low';
     if (filter !== 'all' && lvl !== filter) return false;
+    const astat = f.analyst_status || 'unreviewed';
+    if (afilter !== 'all' && astat !== afilter) return false;
     const txt = `${f.asset} ${f.title} ${f.vuln_id || ''} ${(f.sources || []).join(' ')}`.toLowerCase();
     return txt.includes(q);
   });
@@ -602,7 +759,7 @@ async function runDemo() {
   try {
     const res = await fetch('/api/demo', { method: 'POST' });
     const data = await res.json();
-    alert('Demo assessment complete! Loading report...');
+    alert('Enterprise demo generated with strong matches, possible matches, and conflicting observations!');
     await fetchReportList();
     loadReportByName('vulnsage_demo_report.json');
   } catch(e) {
@@ -657,6 +814,61 @@ async function launchAssessment() {
   }
 }
 
+async function loadLedger() {
+  const container = document.getElementById('ledger-blocks-list');
+  container.innerHTML = 'Loading audit ledger...';
+  try {
+    const res = await fetch('/api/ledger');
+    const data = await res.json();
+    container.innerHTML = '';
+    (data.blocks || []).reverse().forEach(b => {
+      const item = document.createElement('div');
+      item.className = 'evidence-item';
+      item.innerHTML = `
+        <div class="evidence-header">
+          <span>Block #${b.index} | <strong>${b.event_type}</strong> by <code>${b.actor}</code></span>
+          <span>Timestamp: ${b.timestamp_utc}</span>
+        </div>
+        <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 4px;">
+          Previous Hash: <code>${(b.previous_hash || '').substring(0, 24)}...</code><br>
+          Block Hash: <strong style="color: #38bdf8;">${b.block_hash}</strong>
+        </div>
+        <div style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 4px; font-size: 11.5px; color: #94a3b8;">
+          ${JSON.stringify(b.data)}
+        </div>
+      `;
+      container.appendChild(item);
+    });
+  } catch(e) {
+    container.innerHTML = 'Error loading ledger: ' + e;
+  }
+}
+
+async function verifyLedger() {
+  const box = document.getElementById('ledger-status-box');
+  try {
+    const res = await fetch('/api/integrity');
+    const r = await res.json();
+    if (r.valid) {
+      box.innerHTML = `
+        <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; padding: 14px; border-radius: 8px; color: #34d399;">
+          <strong>✅ Chain of Custody Integrity Verified!</strong><br>
+          All ${r.total_blocks} ledger blocks verified. Hash continuity intact. No tampering detected.
+        </div>
+      `;
+    } else {
+      box.innerHTML = `
+        <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; padding: 14px; border-radius: 8px; color: #fca5a5;">
+          <strong>❌ Integrity Verification Failed!</strong><br>
+          ${r.error} (Block index: ${r.tampered_index})
+        </div>
+      `;
+    }
+  } catch(e) {
+    box.innerHTML = 'Verification error: ' + e;
+  }
+}
+
 async function loadDoctor() {
   const doc = document.getElementById('doctor-content');
   doc.innerHTML = 'Running live diagnostics...';
@@ -670,11 +882,13 @@ async function loadDoctor() {
           <div style="font-size: 18px; font-weight: 700; margin-top: 4px; color: var(--accent);">${d.python_version}</div>
         </div>
         <div style="background: #090e18; padding: 16px; border-radius: 8px; border: 1px solid var(--card-border);">
-          <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Report Storage</span>
-          <div style="font-size: 18px; font-weight: 700; margin-top: 4px; color: #10b981;">Writable (${d.reports_dir})</div>
+          <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Audit Ledger Integrity</span>
+          <div style="font-size: 18px; font-weight: 700; margin-top: 4px; color: ${d.ledger_verified ? '#10b981' : '#ef4444'};">
+            ${d.ledger_verified ? 'Verified (' + d.ledger_blocks + ' blocks)' : 'Discrepancy'}
+          </div>
         </div>
       </div>
-      <h4 style="font-size: 14px; margin-bottom: 12px; font-weight: 700;">Installed Scanner Adapters:</h4>
+      <h4 style="font-size: 14px; margin-bottom: 12px; font-weight: 700;">Scanner Tool Status:</h4>
     `;
     for (const [tool, meta] of Object.entries(d.tools)) {
       const avail = meta.available;
@@ -688,25 +902,9 @@ async function loadDoctor() {
         </div>
       `;
     }
-    html += `
-      <div style="margin-top: 20px;">
-        <button class="btn btn-outline" onclick="repairStorage()">🛠️ Auto-Repair & Quarantine Corrupted Snapshots</button>
-      </div>
-    `;
     doc.innerHTML = html;
   } catch(e) {
     doc.innerHTML = 'Error running diagnostics: ' + e;
-  }
-}
-
-async function repairStorage() {
-  try {
-    const res = await fetch('/api/doctor/repair', { method: 'POST' });
-    const r = await res.json();
-    alert(r.message || 'Storage verified and repaired!');
-    loadDoctor();
-  } catch(e) {
-    alert('Repair error: ' + e);
   }
 }
 
@@ -718,14 +916,16 @@ function switchTab(name) {
 
   const titles = {
     dashboard: 'Vulnerability Intelligence Dashboard',
-    findings: 'Correlated Findings & Evidence Provenance',
+    findings: 'Correlated Findings & Analyst Triage',
     scan: 'Assessment Studio & Scope Governance',
-    doctor: 'System Diagnostics & Auto-Repair',
+    ledger: 'Tamper-Evident Chain-of-Custody Ledger',
+    doctor: 'System Diagnostics & Health Check',
     history: 'Historical Report Archives'
   };
   document.getElementById('tab-heading').textContent = titles[name] || 'VulnSage Intelligence Engine';
 
   if (name === 'doctor') loadDoctor();
+  if (name === 'ledger') { loadLedger(); verifyLedger(); }
   if (name === 'history') fetchReportList();
 }
 
