@@ -1,0 +1,6 @@
+{
+  "authorised_by": "Lab owner",
+  "purpose": "Local isolated vulnerability assessment lab",
+  "targets": ["192.168.56.10", "lab.example.test"],
+  "excluded_targets": ["192.168.56.1"]
+}

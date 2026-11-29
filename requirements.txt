@@ -1,0 +1,3 @@
+# Project2: Core dependencies
+# The core library uses Python standard library modules (subprocess, xml, json, dataclasses, hashlib, ipaddress).
+# Optional external tools (nmap, amass, etc.) are invoked via CLI system binaries.
