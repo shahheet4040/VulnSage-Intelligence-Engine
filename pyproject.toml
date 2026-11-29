@@ -13,7 +13,8 @@ authors = [{name = "shahheet4040"}]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "defusedxml>=0.7.1"]
+security = ["defusedxml>=0.7.1"]
 
 [project.scripts]
 vulnsage = "vulnsage.cli:main"

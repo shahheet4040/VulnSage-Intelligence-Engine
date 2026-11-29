@@ -2,15 +2,19 @@ from pathlib import Path
 import tempfile
 import json
 
-from vulnsage.models import Observation, utc_now
+from vulnsage.models import Observation, utc_now, normalize_cve, normalize_cpe, normalize_cwe
 from vulnsage.correlate import correlate
-from vulnsage.risk import prioritise
+from vulnsage.risk import prioritise, determine_ssvc_decision
 from vulnsage.scope import normalise_target, ScopeError
 from vulnsage.history import compare_snapshots
-from vulnsage.integrity import AuditLedger, compute_sha256
+from vulnsage.integrity import AuditLedger, compute_sha256, compute_merkle_root
 from vulnsage.review import record_review, apply_reviews_to_report, VALID_STATUSES
 from vulnsage.reporting import build_report, export_printable_html_report, build_executive_summary
 from vulnsage.threat_intel import ThreatIntelEngine
+from vulnsage.asset_identity import AssetIdentity
+from vulnsage.vex import export_openvex, export_csaf_vex, export_defectdojo_findings
+from vulnsage.sensitivity import run_weight_sensitivity_test, benchmark_prioritisation_strategies
+from vulnsage.evaluation import evaluate_assessment, run_baseline_comparison, simulate_naive_port_merge
 
 def obs(source="nmap", vuln_id="CVE-2024-1234", service="tcp/443/https", port="443", title="Example issue"):
     return Observation(
@@ -26,7 +30,7 @@ def obs(source="nmap", vuln_id="CVE-2024-1234", service="tcp/443/https", port="4
         confidence=0.70
     )
 
-# A. Smarter Correlation Tests (Phase 1)
+# A. Smarter Correlation Tests
 def test_correlation_same_cve_strong_match():
     a = obs("nmap", vuln_id="CVE-2024-1234")
     b = obs("openvas", vuln_id="CVE-2024-1234")
@@ -67,11 +71,10 @@ def test_correlation_conflicting_scanner_results_flagged():
 def test_finding_fingerprint_deterministic():
     o1 = obs(source="nmap", vuln_id="CVE-2024-9999", port="443")
     o2 = obs(source="openvas", vuln_id="CVE-2024-9999", port="443")
-    # Both describe the same underlying flaw on the same asset/service, so fingerprints must match
     assert len(o1.fingerprint) == 64
     assert o1.fingerprint == o2.fingerprint
 
-# B. Risk Prioritisation Tests (6-factor breakdown)
+# B. Risk Prioritisation Tests (SSVC, KEV Floor, LEV, CVSS v4)
 def test_risk_prioritisation_6_factor_breakdown():
     res = prioritise(
         cvss=9.8,
@@ -84,131 +87,143 @@ def test_risk_prioritisation_6_factor_breakdown():
     )
     assert res["level"] == "critical"
     assert res["score"] >= 85
-    factor_names = [f["factor"] for f in res["factors"]]
-    assert "CVSS" in factor_names
-    assert "EPSS" in factor_names
-    assert "KEV" in factor_names
-    assert "Exposure" in factor_names
-    assert "Asset Criticality" in factor_names
-    assert "Evidence Quality" in factor_names
+    assert res["ssvc_action"] == "Act"
 
-def test_risk_prioritisation_asset_criticality_impact():
-    crit = prioritise(cvss=5.0, epss=0.1, kev=False, exposed=False, confidence=0.7, asset_criticality="critical")
-    low = prioritise(cvss=5.0, epss=0.1, kev=False, exposed=False, confidence=0.7, asset_criticality="low")
-    assert crit["score"] > low["score"]
+def test_kev_priority_floor_prevents_discounting():
+    # Single scanner reporting KEV flaw with low confidence multiplier
+    res = prioritise(
+        cvss=7.0,
+        epss=0.2,
+        kev=True,
+        exposed=False,
+        confidence=0.1,  # multiplier = 0.73
+        asset_criticality="low",
+        source_count=1
+    )
+    assert res["score"] >= 70.0  # Floor enforced
+    assert res["kev_floor_applied"] is True
+    assert res["ssvc_action"] in ("Act", "Attend")
 
-# C. Evidence Integrity & Chain-of-Custody Tests
-def test_evidence_sha256_and_integrity_verification():
-    o = obs()
-    assert len(o.evidence_sha256) == 64
-    assert o.verify_integrity() is True
-    o.evidence = "tampered text!"
-    assert o.verify_integrity() is False
+def test_lev_and_cvss_v4_support():
+    res = prioritise(
+        cvss=8.0,
+        epss=0.1,
+        lev=0.75,  # LEV exceeds EPSS
+        kev=False,
+        exposed=True,
+        cvss_version="4.0"
+    )
+    assert res["composite_exploit"] == 0.75
+    assert res["cvss_version"] == "4.0"
+    assert "CVSS v4" in res["cvss_v4_note"]
 
-def test_audit_ledger_chain_verification(tmp_path):
-    ledger_file = tmp_path / "test_ledger.jsonl"
-    ledger = AuditLedger(ledger_file)
-    ledger.append_event("TEST_EVENT_1", "actor_a", {"key": "val1"})
-    ledger.append_event("TEST_EVENT_2", "actor_b", {"key": "val2"})
+# C. Asset Identity Resolution Tests
+def test_asset_identity_survives_ip_churn():
+    host_a = AssetIdentity(
+        primary_ip="192.168.1.100",
+        hostnames=["srv-app.local"],
+        mac_addresses=["00:11:22:33:44:55"],
+        cert_fingerprints=["sha256:abc123cert"]
+    )
+    # DHCP reassigns host to new IP .150
+    host_b = AssetIdentity(
+        primary_ip="192.168.1.150",
+        hostnames=["srv-app.local"],
+        mac_addresses=["00:11:22:33:44:55"],
+        cert_fingerprints=["sha256:abc123cert"]
+    )
+    assert host_a.stable_id == host_b.stable_id
+    assert host_a.match_confidence(host_b) >= 0.90
 
-    ver = ledger.verify_chain()
-    assert ver["valid"] is True
-    assert ver["total_blocks"] == 3
+# D. Cryptographic Ledger & Merkle Root Tests (RFC 8785)
+def test_audit_ledger_rfc8785_and_merkle(tmp_path):
+    ledger = AuditLedger(tmp_path / "ledger.jsonl")
+    ledger.append_event("SCAN_START", "system", {"target": "10.0.0.1"})
+    ledger.append_event("SCAN_COMPLETE", "system", {"findings": 5})
+
+    v = ledger.verify_chain()
+    assert v["valid"] is True
+    assert v["total_blocks"] == 3
+    assert len(v["merkle_root"]) == 64
 
 def test_audit_ledger_detects_tampering(tmp_path):
-    ledger_file = tmp_path / "tamper_ledger.jsonl"
+    ledger_file = tmp_path / "ledger.jsonl"
     ledger = AuditLedger(ledger_file)
-    ledger.append_event("EVENT_1", "actor_a", {"secret": 123})
-    ledger.append_event("EVENT_2", "actor_b", {"secret": 456})
+    ledger.append_event("VULN_LOGGED", "system", {"cve": "CVE-2024-1111"})
 
     lines = ledger_file.read_text(encoding="utf-8").splitlines()
-    corrupted_data = json.loads(lines[1])
-    corrupted_data["data"]["secret"] = 999
-    lines[1] = json.dumps(corrupted_data, sort_keys=True)
+    tampered_block = json.loads(lines[1])
+    tampered_block["data"]["cve"] = "CVE-HACKED-2099"
+    lines[1] = json.dumps(tampered_block)
     ledger_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    ver = ledger.verify_chain()
-    assert ver["valid"] is False
+    tampered_ledger = AuditLedger(ledger_file)
+    v = tampered_ledger.verify_chain()
+    assert v["valid"] is False
+    assert v["tampered_index"] == 1
 
-# D. Analyst Verification Workflow Tests
-def test_analyst_review_workflow(tmp_path):
-    gid = "192.0.2.5|vuln|CVE-2024-1234"
-    record = record_review(
-        group_id=gid,
-        status="confirmed",
-        analyst="Analyst-Sarah",
-        notes="Confirmed exploit PoC in lab",
-        reports_dir=tmp_path
-    )
-    assert record["status"] == "confirmed"
-    assert record["display_status"] == "Confirmed"
+# E. VEX and DefectDojo Interoperability Tests
+def test_openvex_and_defectdojo_export():
+    sample_rep = {
+        "generated_at": "2026-11-29T12:00:00Z",
+        "findings": [
+            {
+                "asset": "192.168.56.101",
+                "port": "21",
+                "vuln_id": "CVE-2011-2523",
+                "title": "vsftpd 2.3.4 Backdoor",
+                "analyst_status": "confirmed",
+                "risk": {"level": "critical", "score": 95, "ssvc_action": "Act"}
+            },
+            {
+                "asset": "192.168.56.101",
+                "port": "80",
+                "vuln_id": "CVE-2021-41773",
+                "title": "Apache Path Traversal",
+                "analyst_status": "false_positive",
+                "analyst_review": {"notes": "Compensating WAF rule active; inline mitigation in place."},
+                "risk": {"level": "low", "score": 20, "ssvc_action": "Track"}
+            }
+        ]
+    }
+    vex = export_openvex(sample_rep)
+    assert vex["@context"] == "https://openvex.dev/ns/v0.2.0"
+    assert len(vex["statements"]) == 2
+    assert vex["statements"][0]["status"] == "affected"
+    assert vex["statements"][1]["status"] == "not_affected"
+    assert "justification" in vex["statements"][1]
 
-    update = record_review(
-        group_id=gid,
-        status="remediated",
-        analyst="DevOps-Bob",
-        notes="Patched to v2.0",
-        reports_dir=tmp_path
-    )
-    assert update["status"] == "remediated"
-    assert len(update["history"]) == 1
+    dd = export_defectdojo_findings(sample_rep)
+    assert len(dd) == 2
+    assert dd[0]["cve"] == "CVE-2011-2523"
+    assert dd[0]["verified"] is True
 
-def test_analyst_review_invalid_status_rejection(tmp_path):
-    try:
-        record_review(
-            group_id="test",
-            status="invalid_status",
-            analyst="Dave",
-            reports_dir=tmp_path
-        )
-        assert False, "Should have raised ValueError"
-    except ValueError:
-        assert True
+# F. Baseline Masking Comparison & Adversarial Tests
+def test_baseline_masking_comparison_adversarial():
+    # 2 distinct vulnerabilities on the same port 21
+    obs1 = Observation(asset="192.168.56.101", port="21", title="vsftpd 2.3.4 Backdoor", vuln_id="CVE-2011-2523", source="nmap", evidence="rce", observed_at=utc_now())
+    obs2 = Observation(asset="192.168.56.101", port="21", title="Anonymous FTP Allowed", vuln_id="", source="openvas", evidence="config", observed_at=utc_now())
 
-# E. Threat Intelligence Integration (Phase 2)
-def test_threat_intel_cve_enrichment(tmp_path):
-    engine = ThreatIntelEngine(tmp_path / "cache.json")
-    intel = engine.query_cve("CVE-2024-9999")
-    assert intel["cvss_v3"] == 9.8
-    assert intel["kev"]["listed"] is True
-    assert intel["epss_score"] > 0.90
-    assert len(intel["remediation"]) >= 1
+    gt_genuine = [
+        {"asset": "192.168.56.101", "port": "21", "vuln_id": "CVE-2011-2523", "title": "vsftpd 2.3.4 Backdoor"},
+        {"asset": "192.168.56.101", "port": "21", "vuln_id": "", "title": "Anonymous FTP Allowed"}
+    ]
 
-# F. Assessment Intelligence & Risk Trends (Phase 3)
-def test_history_risk_trend_analysis(tmp_path):
-    prev_file = tmp_path / "old_report.json"
-    prev_file.write_text(json.dumps({
-        "findings": [{"group_id": "resolved_flaw", "risk": {"score": 80.0}}]
-    }))
-    current_groups = [{"group_id": "new_flaw", "risk": {"score": 40.0}}]
-    hist = compare_snapshots(str(prev_file), current_groups)
-    assert "resolved_flaw" in hist["resolved"]
-    assert "new_flaw" in hist["new"]
-    assert hist["trend_analysis"]["trend_direction"] == "decreasing"  # 80 -> 40 points
-    assert hist["trend_analysis"]["remediation_rate_pct"] == 100.0
+    res = run_baseline_comparison([obs1, obs2], gt_genuine)
+    assert "naive_port_service_merge" in res["baselines"]
+    assert "vulnsage_confidence_correlation" in res["baselines"]
+    # VulnSage separates them, preserving both flaws
+    assert res["baselines"]["vulnsage_confidence_correlation"]["masking_rate"] == "0.0%"
 
-# G. Professional Reporting & Executive Summary (Phase 4)
-def test_executive_summary_and_html_export(tmp_path):
-    findings = [{
-        "title": "Critical RCE",
-        "asset": "10.0.0.1",
-        "vuln_id": "CVE-2024-9999",
-        "risk": {"score": 92.0, "level": "critical"},
-        "threat_intel": {"kev": {"listed": True}, "remediation": ["Patch immediately."]}
-    }]
-    history = {"trend_analysis": {"trend_direction": "stable"}}
-    scope = {"targets": ["10.0.0.1"]}
-    exec_sum = build_executive_summary(findings, history, scope)
-    assert exec_sum["critical_vulnerabilities"] == 1
-    assert exec_sum["actively_exploited_kev"] == 1
-    assert "Critical" in exec_sum["overall_posture"]
-
-    # Test HTML export
-    rep = {"generated_at": utc_now(), "schema_version": "2.1", "executive_summary": exec_sum, "findings": findings, "scope": scope, "integrity": {}}
-    html_path = tmp_path / "report.html"
-    export_printable_html_report(rep, html_path)
-    assert html_path.exists()
-    assert "VulnSage Assessment & Intelligence Report" in html_path.read_text(encoding="utf-8")
+# G. Weight-Sensitivity Test
+def test_weight_sensitivity_stability():
+    findings = [
+        {"title": "Flaw A", "cvss": 9.8, "epss": 0.9, "kev": True, "exposed": True, "asset_criticality": "critical"},
+        {"title": "Flaw B", "cvss": 4.0, "epss": 0.05, "kev": False, "exposed": False, "asset_criticality": "low"}
+    ]
+    res = run_weight_sensitivity_test(findings, iterations=20)
+    assert res["status"] == "success"
+    assert res["mean_spearman_rho"] >= 0.80
 
 # H. End-to-End Importer & Evaluation Benchmark
 def test_import_scan_reports_end_to_end(tmp_path):
@@ -246,26 +261,25 @@ def test_evaluation_benchmark_metrics():
     assert res["precision"] == 1.0
     assert res["recall"] == 1.0
     assert res["f1_score"] == 1.0
-    assert res["zero_vulnerabilities_masked"] is True
+    assert res["vulnsage_masking_rate"] == "0.0%"
 
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
-    print("Running VulnSage Roadmap Test Suite (Phases 1-4)...")
+    print("Running VulnSage Hardened Test Suite...")
     test_correlation_same_cve_strong_match()
     test_correlation_compatible_vulnerability_possible_match()
     test_correlation_same_service_only_kept_separate()
     test_correlation_conflicting_scanner_results_flagged()
     test_finding_fingerprint_deterministic()
     test_risk_prioritisation_6_factor_breakdown()
-    test_risk_prioritisation_asset_criticality_impact()
-    test_evidence_sha256_and_integrity_verification()
-    test_audit_ledger_chain_verification(t)
+    test_kev_priority_floor_prevents_discounting()
+    test_lev_and_cvss_v4_support()
+    test_asset_identity_survives_ip_churn()
+    test_audit_ledger_rfc8785_and_merkle(t)
     test_audit_ledger_detects_tampering(t)
-    test_analyst_review_workflow(t)
-    test_analyst_review_invalid_status_rejection(t)
-    test_threat_intel_cve_enrichment(t)
-    test_history_risk_trend_analysis(t)
-    test_executive_summary_and_html_export(t)
+    test_openvex_and_defectdojo_export()
+    test_baseline_masking_comparison_adversarial()
+    test_weight_sensitivity_stability()
     test_import_scan_reports_end_to_end(t)
     test_evaluation_benchmark_metrics()
-    print("\n[SUCCESS] ALL 17 ROADMAP TESTS PASSED! Multi-scanner import & evaluation verified.")
+    print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

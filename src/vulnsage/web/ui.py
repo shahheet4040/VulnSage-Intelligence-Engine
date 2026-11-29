@@ -359,7 +359,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <select id="report-selector" class="form-input" style="width: auto; padding: 6px 12px; font-size: 12px;" onchange="loadSelectedReport()">
           <option value="latest_report.json">latest_report.json</option>
         </select>
-        <button class="btn btn-outline" onclick="openPrintableReport()">📄 Export Executive Report</button>
+        <button class="btn btn-outline" onclick="openPrintableReport()">📄 Executive Report</button>
+        <a class="btn btn-outline" href="/api/vex/openvex" target="_blank" style="text-decoration:none; display:inline-flex; align-items:center;">🏷️ OpenVEX</a>
+        <a class="btn btn-outline" href="/api/export/defectdojo" target="_blank" style="text-decoration:none; display:inline-flex; align-items:center;">📥 DefectDojo</a>
         <button class="btn btn-outline" onclick="runDemo()">⚡ Run Demo</button>
       </div>
     </header>
@@ -662,6 +664,7 @@ function createFindingCard(f, idx) {
   const badgeClass = 'badge-' + (risk.level || 'low');
   const relBadge = getRelationshipBadge(f.relationship, f.conflict_flag);
   const analystBadge = getAnalystBadge(f.analyst_status, f.analyst_display, f.analyst_review ? f.analyst_review.analyst : '');
+  const ssvcBadge = risk.ssvc_action ? `<span class="tag" style="background:#4c1d95; color:#e9d5ff; font-weight:700;">SSVC: ${risk.ssvc_action}</span>` : '';
 
   let factorsRows = '';
   (risk.factors || []).forEach(fac => {
@@ -680,6 +683,7 @@ function createFindingCard(f, idx) {
       <div style="flex: 1;">
         <div class="finding-title-row">
           <span class="finding-score-chip ${badgeClass}">${risk.score} / 100 (${risk.level.toUpperCase()})</span>
+          ${ssvcBadge}
           <span class="finding-title">${f.title || 'Observation'}</span>
           ${relBadge}
           ${analystBadge}

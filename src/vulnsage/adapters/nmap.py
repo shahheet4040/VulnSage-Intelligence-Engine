@@ -1,10 +1,18 @@
-import xml.etree.ElementTree as ET
 import re
 import logging
 from pathlib import Path
 from ..models import Observation, utc_now
 
 logger = logging.getLogger("vulnsage.adapters.nmap")
+
+# Try to use defusedxml to guard against XML Entity Expansion (Billion Laughs) and XXE attacks
+try:
+    import defusedxml.ElementTree as ET
+    DEFUSED_XML_ACTIVE = True
+except ImportError:
+    import xml.etree.ElementTree as ET
+    DEFUSED_XML_ACTIVE = False
+    logger.warning("defusedxml is not installed; running in standard XML mode. Install defusedxml for XXE protection.")
 
 def _recover_ports_from_raw_text(text: str, asset: str) -> list[Observation]:
     """Fallback self-repair parser: extracts open ports via regex when XML is truncated/malformed."""
@@ -43,10 +51,20 @@ def parse_nmap_xml(path: str) -> list[Observation]:
         logger.warning(f"Nmap XML file '{path}' is missing or empty. Skipping.")
         return []
 
+    # Basic XXE pre-flight sanity check if defusedxml is missing
+    if not DEFUSED_XML_ACTIVE:
+        try:
+            head_bytes = p.read_bytes()[:1024].lower()
+            if b"<!entity" in head_bytes or b"<!doctype" in head_bytes and b"system" in head_bytes:
+                logger.error(f"Potential XXE payload detected in '{path}' without defusedxml! Rejecting file.")
+                return []
+        except Exception:
+            pass
+
     try:
         root = ET.parse(path).getroot()
         nmap_version = root.attrib.get("version", "unknown")
-    except (ET.ParseError, OSError) as exc:
+    except Exception as exc:
         logger.warning(f"XML parse error in '{path}': {exc}. Attempting resilient regex recovery...")
         try:
             raw_content = p.read_text(encoding="utf-8", errors="replace")
@@ -66,6 +84,21 @@ def parse_nmap_xml(path: str) -> list[Observation]:
         if addr is None:
             continue
         asset = addr.attrib.get("addr", "unknown")
+
+        # Extract MAC address if present
+        mac_addr = ""
+        for a in host.findall("address"):
+            if a.attrib.get("addrtype") == "mac":
+                mac_addr = a.attrib.get("addr", "")
+                break
+
+        # Extract hostnames
+        hostnames = []
+        for hn in host.findall("./hostnames/hostname"):
+            h_name = hn.attrib.get("name", "")
+            if h_name:
+                hostnames.append(h_name)
+
         for port in host.findall("./ports/port"):
             state = port.find("state")
             if state is None or state.attrib.get("state") != "open":
@@ -76,11 +109,41 @@ def parse_nmap_xml(path: str) -> list[Observation]:
             version = service.attrib.get("version", "") if service is not None else ""
             portid = port.attrib.get("portid", "")
             proto = port.attrib.get("protocol", "tcp")
+            cpe = ""
+            if service is not None:
+                cpe_elem = service.find("cpe")
+                if cpe_elem is not None and cpe_elem.text:
+                    cpe = cpe_elem.text.strip()
+
             evidence = f"TCP/{portid} open; {name} {product} {version}".strip()
+
+            obs_details: dict = {
+                "port": portid,
+                "protocol": proto,
+                "product": product,
+                "version": version
+            }
+            if mac_addr:
+                obs_details["mac_address"] = mac_addr
+            if hostnames:
+                obs_details["hostnames"] = hostnames
+
+            # Check for script outputs (NSE vulnerabilities like heartbleed, vsftpd)
+            vuln_id = ""
+            cvss = 0.0
+            for script in port.findall("script"):
+                s_id = script.attrib.get("id", "")
+                s_out = script.attrib.get("output", "")
+                evidence += f"\n[NSE {s_id}]: {s_out}"
+                # Detect CVE references in NSE script output
+                cve_match = re.search(r"CVE-\d{4}-\d{4,7}", s_out, re.IGNORECASE)
+                if cve_match:
+                    vuln_id = cve_match.group(0).upper()
+                    cvss = 7.5
 
             observations.append(Observation(
                 asset=asset,
-                title=f"Open service: {name}",
+                title=f"Open service: {name}" if not vuln_id else f"{name}: {vuln_id}",
                 source="nmap",
                 evidence=evidence,
                 observed_at=utc_now(),
@@ -88,7 +151,10 @@ def parse_nmap_xml(path: str) -> list[Observation]:
                 port=portid,
                 protocol=proto,
                 tool_version=f"nmap {nmap_version}",
+                cpe=cpe,
+                vuln_id=vuln_id,
+                cvss=cvss,
                 confidence=0.90,
-                details={"port": portid, "protocol": proto, "product": product, "version": version}
+                details=obs_details
             ))
     return observations

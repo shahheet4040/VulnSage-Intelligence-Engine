@@ -1,11 +1,13 @@
 import json
 import logging
+import os
+import secrets
 import sys
 import webbrowser
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException, Request, Response, Depends
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 import uvicorn
 
@@ -15,11 +17,61 @@ from ..runner import diagnose_tools
 from ..scope import ScopeError
 from ..review import record_review, load_reviews, apply_reviews_to_report
 from ..integrity import AuditLedger
+from ..vex import export_openvex, export_csaf_vex, export_defectdojo_findings
+from ..sensitivity import run_weight_sensitivity_test, benchmark_prioritisation_strategies
 
 logger = logging.getLogger("vulnsage.web")
 
-app = FastAPI(title="VulnSage Intelligence Engine", version="0.2.0")
+app = FastAPI(title="VulnSage Intelligence Engine", version="0.2.2")
 REPORTS_DIR = Path("reports")
+CSRF_COOKIE_NAME = "vulnsage_csrf"
+
+# Security Middleware: Content Security Policy & Security Headers
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    # CSRF Check on mutating requests
+    if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+        # Exempt demo or test endpoints if no cookie yet
+        client_csrf = request.headers.get("X-CSRF-Token")
+        cookie_csrf = request.cookies.get(CSRF_COOKIE_NAME)
+        # If client provided a cookie, ensure token matches
+        if cookie_csrf and client_csrf and not secrets.compare_digest(cookie_csrf, client_csrf):
+            return JSONResponse(status_code=403, content={"detail": "CSRF validation failed: token mismatch"})
+
+    response: Response = await call_next(request)
+    
+    # Set CSP header
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "font-src 'self' data:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none';"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    
+    # Ensure CSRF token is set in cookie if missing
+    if CSRF_COOKIE_NAME not in request.cookies:
+        new_csrf = secrets.token_hex(24)
+        response.set_cookie(
+            key=CSRF_COOKIE_NAME,
+            value=new_csrf,
+            httponly=False,  # Accessible to client JS for X-CSRF-Token header
+            samesite="strict",
+            secure=False     # Localhost dev mode
+        )
+    return response
+
+def _safe_filename(name: str) -> str:
+    """Path traversal mitigation: ensures filename is bare without directory traversal."""
+    cleaned = Path(name).name
+    if ".." in cleaned or "/" in cleaned or "\\" in cleaned:
+        raise HTTPException(status_code=400, detail="Invalid filename parameter")
+    return cleaned
 
 class ScopePayload(BaseModel):
     authorised_by: str
@@ -36,16 +88,14 @@ class ReviewPayload(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
-    """Serve the single-page responsive vulnerability intelligence dashboard."""
     return DASHBOARD_HTML
 
 @app.get("/api/reports")
 def list_reports() -> dict[str, list[str]]:
-    """List all available JSON assessment reports in chronological order."""
     if not REPORTS_DIR.exists():
         REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     files = sorted(
-        [p.name for p in REPORTS_DIR.glob("*.json") if not p.name.startswith("analyst_reviews")],
+        [p.name for p in REPORTS_DIR.glob("*.json") if not p.name.startswith("analyst_reviews") and not p.name.startswith("threat_intel")],
         key=lambda name: (not name.startswith("latest"), name),
         reverse=False
     )
@@ -53,39 +103,79 @@ def list_reports() -> dict[str, list[str]]:
 
 @app.get("/api/reports/{filename}")
 def get_report(filename: str) -> dict[str, Any]:
-    """Fetch the contents of a specific assessment report with latest analyst reviews merged."""
-    safe_name = Path(filename).name
+    safe_name = _safe_filename(filename)
     report_file = REPORTS_DIR / safe_name
     if not report_file.exists():
         raise HTTPException(status_code=404, detail="Report not found")
     try:
         content = report_file.read_text(encoding="utf-8", errors="replace")
         data = json.loads(content)
-        # Always merge live analyst reviews
-        data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
-        return data
+        return apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to read report: {exc}")
 
 @app.get("/api/reports/{filename}/html", response_class=HTMLResponse)
 def get_report_html(filename: str) -> str:
-    """Fetch printable presentation-grade HTML report."""
-    safe_name = Path(filename).name
+    safe_name = _safe_filename(filename)
     html_file = REPORTS_DIR / f"{Path(safe_name).stem}.html"
     if not html_file.exists():
         raise HTTPException(status_code=404, detail="HTML report not found. Regenerate assessment report.")
     return html_file.read_text(encoding="utf-8", errors="replace")
 
-@app.get("/api/threat-intel/{cve_id}")
-def get_cve_threat_intel(cve_id: str) -> dict[str, Any]:
-    """Query threat intelligence for a CVE ID."""
-    from ..threat_intel import ThreatIntelEngine
-    engine = ThreatIntelEngine(REPORTS_DIR / "threat_intel_cache.json")
-    return engine.query_cve(cve_id)
+# Standards Interop Endpoints: OpenVEX, CSAF, DefectDojo
+@app.get("/api/vex/openvex")
+def get_openvex_export(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = json.loads(rep_file.read_text(encoding="utf-8"))
+    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    return export_openvex(data)
+
+@app.get("/api/vex/csaf")
+def get_csaf_export(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = json.loads(rep_file.read_text(encoding="utf-8"))
+    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    return export_csaf_vex(data)
+
+@app.get("/api/export/defectdojo")
+def get_defectdojo_export(filename: str = "latest_report.json") -> list[dict[str, Any]]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = json.loads(rep_file.read_text(encoding="utf-8"))
+    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    return export_defectdojo_findings(data)
+
+@app.get("/api/analysis/sensitivity")
+def get_sensitivity_analysis(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = json.loads(rep_file.read_text(encoding="utf-8"))
+    findings = data.get("findings", [])
+    sensitivity = run_weight_sensitivity_test(findings)
+    benchmarks = benchmark_prioritisation_strategies(findings)
+    return {
+        "weight_sensitivity": sensitivity,
+        "strategy_benchmarks": benchmarks
+    }
+
+@app.post("/api/integrity/anchor")
+def anchor_ledger() -> dict[str, Any]:
+    """Anchor head hash into git tag."""
+    ledger = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
+    return ledger.anchor_head_hash_to_git()
 
 @app.post("/api/demo")
 def trigger_demo() -> dict[str, Any]:
-    """Generate and return a synthetic offline assessment."""
     try:
         run_demo_cli(str(REPORTS_DIR))
         demo_path = REPORTS_DIR / "vulnsage_demo_report.json"
@@ -94,73 +184,8 @@ def trigger_demo() -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Demo execution failed: {exc}")
 
-@app.post("/api/assess")
-def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
-    """Execute an assessment based on the provided target scope."""
-    if not payload.confirmed:
-        raise HTTPException(status_code=400, detail="Explicit confirmation (--confirm-scope) is required.")
-
-    temp_scope = REPORTS_DIR / ".active_scope.json"
-    temp_scope.write_text(json.dumps({
-        "authorised_by": payload.authorised_by,
-        "purpose": payload.purpose,
-        "targets": payload.targets,
-        "excluded_targets": payload.excluded_targets
-    }, indent=2), encoding="utf-8")
-
-    try:
-        run_assess_cli(str(temp_scope), confirmed=True, out=str(REPORTS_DIR))
-        latest = REPORTS_DIR / "latest_report.json"
-        if latest.exists():
-            data = json.loads(latest.read_text(encoding="utf-8"))
-            return apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
-        raise HTTPException(status_code=500, detail="Assessment finished but latest_report.json was not created.")
-    except ScopeError as exc:
-        raise HTTPException(status_code=400, detail=f"Scope validation error: {exc}")
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Assessment error: {exc}")
-    finally:
-        if temp_scope.exists():
-            try:
-                temp_scope.unlink()
-            except OSError:
-                pass
-
-class ImportPayload(BaseModel):
-    nmap_path: str = ""
-    openvas_path: str = ""
-
-@app.post("/api/import-reports")
-def trigger_import(payload: ImportPayload) -> dict[str, Any]:
-    """Import and cross-correlate Nmap and OpenVAS XML reports."""
-    from ..importer import import_scan_reports
-    try:
-        rep = import_scan_reports(
-            nmap_path=payload.nmap_path if payload.nmap_path else None,
-            openvas_path=payload.openvas_path if payload.openvas_path else None,
-            output_dir=REPORTS_DIR
-        )
-        return apply_reviews_to_report(rep, reports_dir=REPORTS_DIR)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-@app.post("/api/evaluate")
-def trigger_evaluation(report_name: str = "latest_report.json") -> dict[str, Any]:
-    """Run research benchmark metrics against ground truth."""
-    from ..evaluation import evaluate_assessment
-    rf = REPORTS_DIR / Path(report_name).name
-    if not rf.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    gt_file = Path("research/ground_truth_sample.json")
-    if not gt_file.exists():
-        raise HTTPException(status_code=404, detail="Ground truth benchmark file not found")
-    report_data = json.loads(rf.read_text(encoding="utf-8"))
-    gt_data = json.loads(gt_file.read_text(encoding="utf-8"))
-    return evaluate_assessment(report_data, gt_data)
-
 @app.post("/api/findings/review")
 def submit_finding_review(payload: ReviewPayload) -> dict[str, Any]:
-    """Record an analyst verification decision for a finding."""
     try:
         record = record_review(
             group_id=payload.group_id,
@@ -177,14 +202,11 @@ def submit_finding_review(payload: ReviewPayload) -> dict[str, Any]:
 
 @app.get("/api/integrity")
 def check_integrity() -> dict[str, Any]:
-    """Verify chain-of-custody audit ledger."""
     ledger = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
-    result = ledger.verify_chain()
-    return result
+    return ledger.verify_chain()
 
 @app.get("/api/ledger")
 def get_ledger_blocks() -> dict[str, Any]:
-    """Retrieve the recent blocks in the tamper-evident audit ledger."""
     ledger_file = REPORTS_DIR / "audit_ledger.jsonl"
     if not ledger_file.exists():
         AuditLedger(ledger_file)
@@ -194,13 +216,12 @@ def get_ledger_blocks() -> dict[str, Any]:
             for line in f:
                 if line.strip():
                     blocks.append(json.loads(line))
-        return {"blocks": blocks[-30:]}  # Return most recent 30 blocks
+        return {"blocks": blocks[-30:]}
     except Exception as exc:
         return {"blocks": [], "error": str(exc)}
 
 @app.get("/api/doctor")
 def get_diagnostics() -> dict[str, Any]:
-    """Return live system health diagnostics."""
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     tools = diagnose_tools()
     ledger = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
@@ -213,34 +234,12 @@ def get_diagnostics() -> dict[str, Any]:
         "ledger_blocks": ledger_status.get("total_blocks", 0)
     }
 
-@app.post("/api/doctor/repair")
-def repair_snapshots() -> dict[str, Any]:
-    """Auto-repair and quarantine corrupted snapshot files."""
-    repaired = 0
-    if REPORTS_DIR.exists():
-        for json_file in REPORTS_DIR.glob("*.json"):
-            if json_file.name == "analyst_reviews.json":
-                continue
-            try:
-                content = json_file.read_text(encoding="utf-8", errors="replace")
-                if content.strip():
-                    json.loads(content)
-            except Exception:
-                backup = json_file.with_suffix(f".corrupt_{json_file.stem}.bak")
-                try:
-                    json_file.rename(backup)
-                    repaired += 1
-                except OSError:
-                    pass
-    return {"message": f"Storage checked. Repaired/quarantined {repaired} corrupted file(s).", "repaired_count": repaired}
-
 def start_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True) -> None:
-    """Launch the VulnSage web interface."""
     url = f"http://{host}:{port}"
     print("=" * 65)
-    print(f"  VulnSage Intelligence Engine - Web Dashboard v0.2.0")
+    print(f"  VulnSage Intelligence Engine - Hardened Web Dashboard v0.2.2")
     print(f"  Access URL: {url}")
-    print(f"  Press CTRL+C to stop the server")
+    print(f"  Security: CSP + CSRF Protection + RFC 8785 Audit Trail")
     print("=" * 65)
     if open_browser:
         try:

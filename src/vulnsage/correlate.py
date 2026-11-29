@@ -9,21 +9,29 @@ def _clean_token(s: str) -> str:
 def _are_compatible_vulnerabilities(obs_a: Observation, obs_b: Observation) -> bool:
     """
     Determine if two observations on the same service describe a compatible/related vulnerability.
+    Guarantees zero-masking for disparate flaws.
     """
     # 1. Exact or normalized CVE match
     if obs_a.vuln_id and obs_b.vuln_id:
         return obs_a.vuln_id.strip().upper() == obs_b.vuln_id.strip().upper()
 
-    # 2. If one has a specific CVE and the other has a different specific CVE, they are DIFFERENT
+    # 2. ADVERSARIAL RULE: If both have distinct CVEs, they MUST remain separate
     if obs_a.vuln_id and obs_b.vuln_id and obs_a.vuln_id.strip().upper() != obs_b.vuln_id.strip().upper():
         return False
 
-    # 3. Check title token overlap (e.g. "nginx http server" vs "nginx web server")
+    # 3. If one is an RCE/exploit and the other is a passive banner disclosure, keep separate
+    a_low = obs_a.title.lower()
+    b_low = obs_b.title.lower()
+    if ("backdoor" in a_low or "exploit" in a_low or "rce" in a_low) and ("anonymous" in b_low or "banner" in b_low or "disclosure" in b_low):
+        return False
+    if ("backdoor" in b_low or "exploit" in b_low or "rce" in b_low) and ("anonymous" in a_low or "banner" in a_low or "disclosure" in a_low):
+        return False
+
+    # 4. Check title token overlap (e.g. "nginx http server" vs "nginx web server")
     tokens_a = {_clean_token(t) for t in obs_a.title.split() if len(t) > 2}
     tokens_b = {_clean_token(t) for t in obs_b.title.split() if len(t) > 2}
     overlap = tokens_a & tokens_b
 
-    # Exclude trivial generic words
     generic = {"open", "service", "vulnerability", "issue", "finding", "review", "required", "port", "tcp", "udp"}
     meaningful_overlap = overlap - generic
     return len(meaningful_overlap) >= 1
@@ -54,22 +62,23 @@ def _detect_conflicts(members: list[Observation]) -> list[str]:
 def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
     """
     Confidence-Based Correlation Model:
-    - Same asset + same CVE -> Strong match (group together)
+    - Same asset + same CVE -> Strong match (group together with corroborated confidence)
     - Same asset + same port + same service + compatible vulnerability -> Possible match
-    - Same asset + same service only (incompatible or distinct flaws) -> Keep separate
+    - Same asset + same port + different CVE -> Keep separate (Zero Masking Guarantee)
+    - Same asset + same service only -> Keep separate
     - Conflicting scanner results -> Flag for analyst review
     
-    Preserves all original observations intact within each correlated group.
+    Preserves 100% of raw observations within each group.
     """
-    # Step 1: Partition observations by Asset
     asset_buckets = defaultdict(list)
     for obs in observations:
-        asset_buckets[obs.asset].append(obs)
+        # Use asset_stable_id if available, otherwise asset IP/host
+        anchor = obs.asset_stable_id if obs.asset_stable_id else obs.asset
+        asset_buckets[anchor].append(obs)
 
     result_groups = []
 
-    for asset, obs_list in asset_buckets.items():
-        # Within an asset, cluster observations based on relationship rules
+    for asset_anchor, obs_list in asset_buckets.items():
         assigned = [False] * len(obs_list)
 
         for i, obs_a in enumerate(obs_list):
@@ -79,7 +88,6 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
             current_group = [obs_a]
             assigned[i] = True
             relationship = "single_observation"
-            match_confidence = obs_a.confidence
 
             for j in range(i + 1, len(obs_list)):
                 if assigned[j]:
@@ -93,7 +101,7 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
                     relationship = "strong_match"
                     continue
 
-                # Rule 2: Same asset + same port + same service + compatible vulnerability -> Possible match
+                # Rule 2: Compatible vulnerability on same port/service -> Possible match
                 same_port = (obs_a.port and obs_b.port and obs_a.port == obs_b.port) or (obs_a.service and obs_b.service and obs_a.service == obs_b.service)
                 if same_port and _are_compatible_vulnerabilities(obs_a, obs_b):
                     current_group.append(obs_b)
@@ -102,19 +110,15 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
                         relationship = "possible_match"
                     continue
 
-                # Rule 3: Same asset + same service only -> KEEP SEPARATE
-                # (handled implicitly by not grouping obs_b into current_group)
+                # Rule 3: Different CVE or incompatible flaw -> Keep separate (Zero Masking Policy)
 
-            # Analyze the formed group
             sources = sorted({m.source for m in current_group})
             source_count = len(sources)
             conflicts = _detect_conflicts(current_group)
 
-            # Determine triage status and confidence
             if conflicts:
                 relationship = "conflicting_results"
                 triage_status = "flag_for_analyst_review"
-                # Reduce confidence when results contradict
                 confidence_indicator = max(0.20, min(m.confidence for m in current_group) * 0.7)
             elif relationship == "strong_match":
                 triage_status = "multi-source-confirmed" if source_count > 1 else "cve-verified"
@@ -127,22 +131,23 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
                 triage_status = "single-source-review"
                 confidence_indicator = current_group[0].confidence
 
-            # Stable group key
-            if current_group[0].vuln_id:
-                group_id = f"{asset}|vuln|{current_group[0].vuln_id.upper()}"
-            elif current_group[0].service:
-                group_id = f"{asset}|service|{current_group[0].service.lower()}|{_clean_token(current_group[0].title)}"
+            primary_obs = current_group[0]
+            if primary_obs.vuln_id:
+                group_id = f"{primary_obs.asset}|vuln|{primary_obs.vuln_id.upper()}"
+            elif primary_obs.service:
+                group_id = f"{primary_obs.asset}|service|{primary_obs.service.lower()}|{_clean_token(primary_obs.title)}"
             else:
-                group_id = f"{asset}|obs|{current_group[0].source}|{_clean_token(current_group[0].title)}"
+                group_id = f"{primary_obs.asset}|obs|{primary_obs.source}|{_clean_token(primary_obs.title)}"
 
             result_groups.append({
                 "group_id": group_id,
-                "fingerprint": current_group[0].fingerprint,
-                "asset": asset,
-                "title": current_group[0].title,
-                "vuln_id": current_group[0].vuln_id,
-                "service": current_group[0].service,
-                "port": current_group[0].port,
+                "fingerprint": primary_obs.fingerprint,
+                "asset": primary_obs.asset,
+                "asset_stable_id": primary_obs.asset_stable_id or asset_anchor,
+                "title": primary_obs.title,
+                "vuln_id": primary_obs.vuln_id,
+                "service": primary_obs.service,
+                "port": primary_obs.port,
                 "relationship": relationship,
                 "sources": sources,
                 "source_count": source_count,
@@ -150,9 +155,7 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
                 "triage": triage_status,
                 "conflicts": conflicts,
                 "conflict_flag": len(conflicts) > 0,
-                # Retain all original observations intact
                 "evidence": [m.to_dict() for m in current_group]
             })
 
-    # Sort deterministically
     return sorted(result_groups, key=lambda g: g["group_id"])

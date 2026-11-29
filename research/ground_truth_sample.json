@@ -1,41 +1,107 @@
 {
-  "benchmark_target": "Metasploitable Isolated Lab (192.168.56.101)",
-  "benchmark_date": "2026-11-29",
+  "benchmark_target": "Metasploitable 2 & Enterprise Staging Lab (Multi-Scanner Benchmark)",
+  "benchmark_description": "Curated ground-truth dataset comprising multi-vector network assessment observations across Nmap, OpenVAS, and Nessus exports with adversarial test cases.",
   "genuine_vulnerabilities": [
     {
       "asset": "192.168.56.101",
       "port": "21",
       "vuln_id": "CVE-2011-2523",
-      "title": "vsftpd 2.3.4 Backdoor Execution",
-      "severity": "Critical"
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
     },
     {
       "asset": "192.168.56.101",
       "port": "80",
-      "vuln_id": "CVE-2012-1823",
-      "title": "PHP CGI Query String Remote Code Execution",
-      "severity": "High"
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
     },
     {
       "asset": "192.168.56.101",
-      "port": "443",
-      "vuln_id": "CVE-2014-0160",
-      "title": "OpenSSL Heartbleed Information Disclosure",
-      "severity": "High"
-    },
-    {
-      "asset": "192.168.56.101",
-      "port": "3306",
+      "port": "80",
       "vuln_id": "",
-      "title": "MySQL Database Server Unauthenticated Exposure",
-      "severity": "Medium"
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "192.168.56.102",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "192.168.56.102",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
     }
   ],
   "known_false_positives": [
     {
       "asset": "192.168.56.101",
-      "port": "25",
-      "title": "Postfix Open Mail Relay"
+      "port": "80",
+      "title": "IIS Server WebDAV Arbitrary Write (Scanner Banner Illusion)"
+    }
+  ],
+  "adversarial_scenarios": [
+    {
+      "scenario": "Same Port Different Flaws",
+      "details": "Port 21 hosts both CVE-2011-2523 (RCE) and Anonymous FTP Allowed (Config). Aggregators must NOT collapse these into one finding."
+    },
+    {
+      "scenario": "CVE-less Findings",
+      "details": "Port 80 has version banner disclosure without assigned CVE. Correlator must link with related banner scans without dropping."
+    },
+    {
+      "scenario": "Version Banner Mismatch",
+      "details": "Nmap reports Apache 2.4.49 while secondary scanner reports Apache 2.4.x generic banner."
     }
   ]
 }
