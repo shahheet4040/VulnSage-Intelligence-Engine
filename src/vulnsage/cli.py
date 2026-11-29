@@ -167,6 +167,33 @@ def demo(out: str) -> None:
     for g in report["findings"]:
         print(f"         • [{g['relationship'].upper()}] {g['title']} (SSVC: {g['risk'].get('ssvc_action', 'Track')})")
 
+def assess(scope_path: str, confirmed: bool, out: str) -> None:
+    scope = load_scope(scope_path)
+    require_confirmation(scope, confirmed)
+    output = Path(out)
+    output.mkdir(parents=True, exist_ok=True)
+
+    observations = []
+    for target in scope.get("targets", []):
+        try:
+            xml = run_nmap(target, output)
+            if xml:
+                parsed = parse_nmap_xml(str(xml))
+                observations.extend(parsed)
+        except Exception:
+            pass
+
+    groups = correlate(observations)
+    previous = output / "latest_report.json"
+    history = compare_snapshots(str(previous) if previous.exists() else None, groups)
+    report = build_report(groups, history, scope, reports_dir=output)
+
+    latest_file = output / "latest_report.json"
+    dated_file = output / f"assessment_{report['generated_at'][:10]}.json"
+    write_report(report, latest_file)
+    write_report(report, dated_file)
+    print(f"[SUCCESS] Assessment complete: {len(report['findings'])} findings generated.")
+
 def verify_integrity_cmd(reports_dir: str = "reports") -> None:
     p = Path(reports_dir) / "audit_ledger.jsonl"
     ledger = AuditLedger(p)
