@@ -359,6 +359,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <select id="report-selector" class="form-input" style="width: auto; padding: 6px 12px; font-size: 12px;" onchange="loadSelectedReport()">
           <option value="latest_report.json">latest_report.json</option>
         </select>
+        <button class="btn btn-outline" onclick="openPrintableReport()">📄 Export Executive Report</button>
         <button class="btn btn-outline" onclick="runDemo()">⚡ Run Demo</button>
       </div>
     </header>
@@ -388,6 +389,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
             <span class="stat-pill analyst-confirmed">Audit Trail</span>
           </div>
         </div>
+
+        <div id="exec-summary-box"></div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
           <h3 style="font-size: 16px; font-weight: 700;">Top Prioritised Findings</h3>
@@ -567,11 +570,36 @@ function renderDashboard() {
   document.getElementById('stat-high').textContent = high;
   document.getElementById('stat-reviewed').textContent = reviewed + ' / ' + findings.length;
 
+  const ex = currentReport.executive_summary;
+  const exBox = document.getElementById('exec-summary-box');
+  if (ex && exBox) {
+    exBox.innerHTML = `
+      <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 20px; margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Executive Threat Posture (Phase 4)</span>
+            <h4 style="font-size: 16px; font-weight: 700; color: #fff; margin-top: 2px;">${ex.overall_posture}</h4>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openPrintableReport()">📄 Open Printable Executive Brief</button>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;"><strong>Strategic Action Items:</strong></div>
+        <ul style="margin-left: 20px; font-size: 12.5px; color: #cbd5e1;">
+          ${(ex.strategic_recommendations || []).map(r => `<li>${r}</li>`).join('')}
+        </ul>
+      </div>
+    `;
+  }
+
   const topList = document.getElementById('top-findings-list');
   topList.innerHTML = '';
   findings.slice(0, 5).forEach((f, idx) => {
     topList.appendChild(createFindingCard(f, idx));
   });
+}
+
+function openPrintableReport() {
+  const cur = document.getElementById('report-selector').value || 'latest_report.json';
+  window.open('/api/reports/' + cur + '/html', '_blank');
 }
 
 function renderFindings() {
@@ -641,6 +669,24 @@ function createFindingCard(f, idx) {
     </div>
 
     <div class="evidence-drawer" id="drawer-${idx}">
+      <!-- Phase 2 Threat Intelligence & Remediation Guidance -->
+      ${f.threat_intel ? `
+        <div style="background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+          <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;">
+            <strong style="color: var(--accent); font-size: 13px;">🛡️ Phase 2 Threat Intelligence:</strong>
+            ${f.threat_intel.kev?.listed ? '<span class="tag badge-critical">CISA KEV Actively Weaponized</span>' : ''}
+            <span class="tag tag-purple">EPSS: ${((f.threat_intel.epss_score || 0)*100).toFixed(1)}% (${((f.threat_intel.epss_percentile || 0)*100).toFixed(0)}th percentile)</span>
+            <span class="tag">${f.threat_intel.cwe_id || 'CWE'}</span>
+            <span class="tag" style="background:#1e293b;">Source: ${f.threat_intel.source || 'NVD'}</span>
+          </div>
+          <div style="color: #cbd5e1; font-size: 12px; margin-bottom: 10px;">${f.threat_intel.description || ''}</div>
+          <div style="font-size: 11.5px; font-weight: 700; color: #fff; text-transform: uppercase;">Actionable Remediation Guidance:</div>
+          <ul style="margin-left: 18px; font-size: 12px; color: #94a3b8; margin-top: 4px;">
+            ${(f.threat_intel.remediation || []).map(r => `<li>${r}</li>`).join('')}
+          </ul>
+        </div>
+      ` : ''}
+
       <!-- 6-Factor Prioritisation Breakdown Table -->
       <h4 style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">6-Factor Risk Assessment Breakdown</h4>
       <p style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">Transparent heuristic formula factoring technical severity, threat landscape, asset tier, and evidence confidence.</p>

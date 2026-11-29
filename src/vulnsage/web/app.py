@@ -67,6 +67,22 @@ def get_report(filename: str) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to read report: {exc}")
 
+@app.get("/api/reports/{filename}/html", response_class=HTMLResponse)
+def get_report_html(filename: str) -> str:
+    """Fetch printable presentation-grade HTML report."""
+    safe_name = Path(filename).name
+    html_file = REPORTS_DIR / f"{Path(safe_name).stem}.html"
+    if not html_file.exists():
+        raise HTTPException(status_code=404, detail="HTML report not found. Regenerate assessment report.")
+    return html_file.read_text(encoding="utf-8", errors="replace")
+
+@app.get("/api/threat-intel/{cve_id}")
+def get_cve_threat_intel(cve_id: str) -> dict[str, Any]:
+    """Query threat intelligence for a CVE ID."""
+    from ..threat_intel import ThreatIntelEngine
+    engine = ThreatIntelEngine(REPORTS_DIR / "threat_intel_cache.json")
+    return engine.query_cve(cve_id)
+
 @app.post("/api/demo")
 def trigger_demo() -> dict[str, Any]:
     """Generate and return a synthetic offline assessment."""

@@ -59,6 +59,13 @@ class Observation:
     def evidence_sha256(self) -> str:
         return hashlib.sha256(self.evidence.encode("utf-8")).hexdigest()
 
+    @property
+    def fingerprint(self) -> str:
+        """Deterministic fingerprint uniquely identifying this finding across scans."""
+        clean_title = "".join(c for c in self.title.lower() if c.isalnum() or c.isspace()).strip()
+        key = f"{self.asset.strip().lower()}|{self.port.strip()}|{self.protocol.strip().lower()}|{self.service.strip().lower()}|{self.vuln_id.strip().upper()}|{clean_title}"
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
     def verify_integrity(self) -> bool:
         """Verify that current raw evidence matches its original cryptographic digest."""
         computed = hashlib.sha256(self.evidence.encode("utf-8")).hexdigest()
@@ -67,6 +74,7 @@ class Observation:
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
         result["evidence_sha256"] = self.evidence_sha256
+        result["fingerprint"] = self.fingerprint
         result["integrity_verified"] = self.verify_integrity()
         return result
 

@@ -2,23 +2,38 @@ import json
 import logging
 from pathlib import Path
 from datetime import datetime, timezone
+from typing import Any
 
 logger = logging.getLogger("vulnsage.history")
 
-def compare_snapshots(previous_path: str | None, current_groups: list[dict]) -> dict:
-    current = {g["group_id"] for g in current_groups}
-    previous = set()
+def compare_snapshots(previous_path: str | None, current_groups: list[dict[str, Any]]) -> dict[str, Any]:
+    """
+    Phase 3 Assessment Intelligence:
+    - Multi-scan comparison
+    - Remediation velocity tracking (resolved findings)
+    - Longevity of persistent risks
+    - Overall risk trend analysis
+    """
+    current_map = {g["group_id"]: g for g in current_groups}
+    current_ids = set(current_map.keys())
+
+    previous_map = {}
+    previous_risk_sum = 0.0
+
     if previous_path:
         p = Path(previous_path)
         if p.exists():
             try:
                 raw_text = p.read_text(encoding="utf-8", errors="replace")
                 previous_data = json.loads(raw_text)
-                # Supports both "findings" (reporting schema v1.0) and legacy "groups"
                 items = previous_data.get("findings") or previous_data.get("groups") or []
-                previous = {item.get("group_id") for item in items if isinstance(item, dict) and "group_id" in item}
+                for item in items:
+                    if isinstance(item, dict) and "group_id" in item:
+                        gid = item["group_id"]
+                        previous_map[gid] = item
+                        r_score = item.get("risk", {}).get("score", 0.0)
+                        previous_risk_sum += r_score
             except (json.JSONDecodeError, OSError) as exc:
-                # Self-healing: quarantine corrupted snapshot and proceed gracefully
                 timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
                 backup_path = p.with_suffix(f".corrupt_{timestamp}.json")
                 try:
@@ -28,11 +43,40 @@ def compare_snapshots(previous_path: str | None, current_groups: list[dict]) -> 
                         f"Quarantined to {backup_path}. Initialised fresh baseline."
                     )
                 except OSError:
-                    logger.warning(f"Unable to quarantine corrupted snapshot at {p}: {exc}")
-                previous = set()
+                    pass
+
+    previous_ids = set(previous_map.keys())
+
+    new_ids = sorted(current_ids - previous_ids)
+    persistent_ids = sorted(current_ids & previous_ids)
+    resolved_ids = sorted(previous_ids - current_ids)
+
+    # Risk trend analysis
+    current_risk_sum = sum(g.get("risk", {}).get("score", 0.0) for g in current_groups)
+    risk_delta = round(current_risk_sum - previous_risk_sum, 1)
+
+    if risk_delta > 5.0:
+        trend = "increasing"
+    elif risk_delta < -5.0:
+        trend = "decreasing"
+    else:
+        trend = "stable"
+
+    # Remediation rate: % of previously detected findings that were eliminated
+    total_prev = len(previous_ids)
+    remediation_pct = round((len(resolved_ids) / total_prev * 100), 1) if total_prev > 0 else 0.0
 
     return {
-        "new": sorted(current - previous),
-        "persistent": sorted(current & previous),
-        "resolved": sorted(previous - current)
+        "new": new_ids,
+        "persistent": persistent_ids,
+        "resolved": resolved_ids,
+        "trend_analysis": {
+            "current_total_risk": round(current_risk_sum, 1),
+            "previous_total_risk": round(previous_risk_sum, 1),
+            "risk_delta": risk_delta,
+            "trend_direction": trend,
+            "remediation_rate_pct": remediation_pct,
+            "previous_findings_count": total_prev,
+            "current_findings_count": len(current_ids)
+        }
     }

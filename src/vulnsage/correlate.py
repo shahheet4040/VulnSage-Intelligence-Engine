@@ -137,6 +137,7 @@ def correlate(observations: list[Observation]) -> list[dict[str, Any]]:
 
             result_groups.append({
                 "group_id": group_id,
+                "fingerprint": current_group[0].fingerprint,
                 "asset": asset,
                 "title": current_group[0].title,
                 "vuln_id": current_group[0].vuln_id,
