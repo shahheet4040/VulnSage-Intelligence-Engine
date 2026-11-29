@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vulnsage"
 version = "0.1.0"
-description = "Evidence-driven vulnerability intelligence engine"
+description = "Evidence-Driven Vulnerability Intelligence and Assessment Platform"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

@@ -126,6 +126,38 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
             except OSError:
                 pass
 
+class ImportPayload(BaseModel):
+    nmap_path: str = ""
+    openvas_path: str = ""
+
+@app.post("/api/import-reports")
+def trigger_import(payload: ImportPayload) -> dict[str, Any]:
+    """Import and cross-correlate Nmap and OpenVAS XML reports."""
+    from ..importer import import_scan_reports
+    try:
+        rep = import_scan_reports(
+            nmap_path=payload.nmap_path if payload.nmap_path else None,
+            openvas_path=payload.openvas_path if payload.openvas_path else None,
+            output_dir=REPORTS_DIR
+        )
+        return apply_reviews_to_report(rep, reports_dir=REPORTS_DIR)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+@app.post("/api/evaluate")
+def trigger_evaluation(report_name: str = "latest_report.json") -> dict[str, Any]:
+    """Run research benchmark metrics against ground truth."""
+    from ..evaluation import evaluate_assessment
+    rf = REPORTS_DIR / Path(report_name).name
+    if not rf.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    gt_file = Path("research/ground_truth_sample.json")
+    if not gt_file.exists():
+        raise HTTPException(status_code=404, detail="Ground truth benchmark file not found")
+    report_data = json.loads(rf.read_text(encoding="utf-8"))
+    gt_data = json.loads(gt_file.read_text(encoding="utf-8"))
+    return evaluate_assessment(report_data, gt_data)
+
 @app.post("/api/findings/review")
 def submit_finding_review(payload: ReviewPayload) -> dict[str, Any]:
     """Record an analyst verification decision for a finding."""

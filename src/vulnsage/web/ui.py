@@ -423,39 +423,66 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         <div id="all-findings-list" class="findings-container"></div>
       </section>
 
-      <!-- Tab 3: Scan Studio -->
+      <!-- Tab 3: Scan Studio & Scanner Export Importer -->
       <section id="tab-scan" class="tab-section">
-        <div style="max-width: 720px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 28px;">
-          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 6px;">Scope Governance & Scan Studio</h3>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 22px;">Configure target scope with explicit confirmation gates before active scanning.</p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1100px;">
+          <!-- Left: Scope Studio -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 24px;">
+            <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 4px;">Active Assessment Studio</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 18px;">Scope governance with confirmation gate.</p>
 
-          <div class="form-group">
-            <label class="form-label">Authorized By</label>
-            <input type="text" id="scan-author" class="form-input" value="Lab Owner" placeholder="e.g. Infrastructure Owner">
+            <div class="form-group">
+              <label class="form-label">Authorized By</label>
+              <input type="text" id="scan-author" class="form-input" value="Lab Owner">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Assessment Purpose</label>
+              <input type="text" id="scan-purpose" class="form-input" value="Local vulnerability assessment lab">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Target IPs / Hostnames</label>
+              <input type="text" id="scan-targets" class="form-input" value="127.0.0.1, localhost">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Excluded Targets</label>
+              <input type="text" id="scan-excluded" class="form-input" placeholder="e.g. 192.168.1.1">
+            </div>
+            <div class="form-group" style="padding: 12px; background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 6px;">
+              <label style="display: flex; gap: 8px; align-items: center; cursor: pointer;">
+                <input type="checkbox" id="scan-confirm" style="width: 16px; height: 16px; accent-color: var(--accent);">
+                <span style="font-size: 12px; font-weight: 600;">Written Authorization Confirmed</span>
+              </label>
+            </div>
+            <button class="btn btn-primary" onclick="launchAssessment()" id="btn-launch-scan" style="width: 100%;">🚀 Launch Assessment</button>
+            <div id="scan-status" style="margin-top: 14px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Assessment Purpose</label>
-            <input type="text" id="scan-purpose" class="form-input" value="Local vulnerability assessment lab" placeholder="e.g. Pre-production validation">
+
+          <!-- Right: Multi-Scanner Report Importer (Nmap & OpenVAS) -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 24px;">
+            <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 4px;">📥 Import Scanner Exports</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 18px;">Import Nmap and OpenVAS XML reports to correlate findings, inspect evidence, and track remediation.</p>
+
+            <div class="form-group">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <label class="form-label" style="margin: 0;">Nmap XML File Path</label>
+                <button class="btn btn-outline btn-sm" onclick="setSampleNmap()" style="padding: 2px 6px; font-size: 11px;">Load Sample Nmap</button>
+              </div>
+              <input type="text" id="import-nmap-path" class="form-input" placeholder="e.g. examples/sample_nmap.xml">
+            </div>
+
+            <div class="form-group">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <label class="form-label" style="margin: 0;">OpenVAS XML Report Path</label>
+                <button class="btn btn-outline btn-sm" onclick="setSampleOpenvas()" style="padding: 2px 6px; font-size: 11px;">Load Sample OpenVAS</button>
+              </div>
+              <input type="text" id="import-openvas-path" class="form-input" placeholder="e.g. examples/sample_openvas.xml">
+            </div>
+
+            <div style="margin-top: 24px;">
+              <button class="btn btn-primary" onclick="runImportReports()" id="btn-import-reports" style="width: 100%;">🔄 Ingest & Correlate Scanner Reports</button>
+            </div>
+            <div id="import-status" style="margin-top: 14px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Target IPs / Hostnames (Comma separated)</label>
-            <input type="text" id="scan-targets" class="form-input" value="127.0.0.1, localhost">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Excluded Targets (Optional)</label>
-            <input type="text" id="scan-excluded" class="form-input" placeholder="e.g. 192.168.1.1">
-          </div>
-          <div class="form-group" style="margin-top: 24px; padding: 14px; background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 8px;">
-            <label style="display: flex; gap: 10px; align-items: center; cursor: pointer;">
-              <input type="checkbox" id="scan-confirm" style="width: 18px; height: 18px; accent-color: var(--accent);">
-              <span style="font-size: 13px; font-weight: 600;">I confirm I have explicit written authorization for all targets (--confirm-scope)</span>
-            </label>
-          </div>
-          <div style="display: flex; gap: 12px; margin-top: 20px;">
-            <button class="btn btn-primary" onclick="launchAssessment()" id="btn-launch-scan">🚀 Launch Assessment</button>
-            <button class="btn btn-outline" onclick="runDemo()">⚡ Run Offline Demo</button>
-          </div>
-          <div id="scan-status" style="margin-top: 18px; font-size: 13px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
         </div>
       </section>
 
@@ -857,6 +884,53 @@ async function launchAssessment() {
   } finally {
     btn.disabled = false;
     btn.textContent = '🚀 Launch Assessment';
+  }
+}
+
+function setSampleNmap() {
+  document.getElementById('import-nmap-path').value = 'examples/sample_nmap.xml';
+}
+
+function setSampleOpenvas() {
+  document.getElementById('import-openvas-path').value = 'examples/sample_openvas.xml';
+}
+
+async function runImportReports() {
+  const nmapPath = document.getElementById('import-nmap-path').value.trim();
+  const openvasPath = document.getElementById('import-openvas-path').value.trim();
+
+  if (!nmapPath && !openvasPath) {
+    alert('Please provide at least an Nmap or OpenVAS report XML path.');
+    return;
+  }
+
+  const btn = document.getElementById('btn-import-reports');
+  const status = document.getElementById('import-status');
+  btn.disabled = true;
+  btn.textContent = '⏳ Correlating Reports...';
+  status.style.display = 'block';
+  status.textContent = 'Parsing and cross-correlating scanner exports...';
+
+  try {
+    const res = await fetch('/api/import-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nmap_path: nmapPath, openvas_path: openvasPath })
+    });
+    const result = await res.json();
+    if (res.ok) {
+      status.textContent = 'Success! Correlated ' + (result.findings || []).length + ' findings across imported tools.';
+      await fetchReportList();
+      loadReportByName('latest_report.json');
+      switchTab('dashboard');
+    } else {
+      status.textContent = 'Error: ' + result.detail;
+    }
+  } catch(e) {
+    status.textContent = 'Import error: ' + e;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Ingest & Correlate Scanner Reports';
   }
 }
 

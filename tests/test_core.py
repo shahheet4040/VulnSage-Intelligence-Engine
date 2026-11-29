@@ -210,6 +210,41 @@ def test_executive_summary_and_html_export(tmp_path):
     assert html_path.exists()
     assert "VulnSage Assessment & Intelligence Report" in html_path.read_text(encoding="utf-8")
 
+# H. End-to-End Importer & Evaluation Benchmark
+def test_import_scan_reports_end_to_end(tmp_path):
+    from vulnsage.importer import import_scan_reports
+    rep = import_scan_reports(
+        nmap_path="examples/sample_nmap.xml",
+        openvas_path="examples/sample_openvas.xml",
+        output_dir=tmp_path
+    )
+    assert len(rep["findings"]) > 0
+    assert (tmp_path / "latest_report.json").exists()
+    assert (tmp_path / "latest_report.html").exists()
+
+def test_evaluation_benchmark_metrics():
+    from vulnsage.evaluation import evaluate_assessment
+    sample_rep = {
+        "findings": [
+            {
+                "asset": "192.168.56.101",
+                "port": "21",
+                "vuln_id": "CVE-2011-2523",
+                "title": "vsftpd 2.3.4 Backdoor Execution",
+                "evidence": [{"source": "nmap"}, {"source": "openvas"}]
+            }
+        ]
+    }
+    gt = {
+        "benchmark_target": "Test Lab",
+        "genuine_vulnerabilities": [{"asset": "192.168.56.101", "port": "21", "vuln_id": "CVE-2011-2523", "title": "vsftpd 2.3.4 Backdoor Execution"}]
+    }
+    res = evaluate_assessment(sample_rep, gt)
+    assert res["precision"] == 1.0
+    assert res["recall"] == 1.0
+    assert res["f1_score"] == 1.0
+    assert res["zero_vulnerabilities_masked"] is True
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Roadmap Test Suite (Phases 1-4)...")
@@ -228,4 +263,6 @@ if __name__ == "__main__":
     test_threat_intel_cve_enrichment(t)
     test_history_risk_trend_analysis(t)
     test_executive_summary_and_html_export(t)
-    print("\n[SUCCESS] ALL 15 ROADMAP TESTS PASSED! Phases 1, 2, 3, & 4 fully verified.")
+    test_import_scan_reports_end_to_end(t)
+    test_evaluation_benchmark_metrics()
+    print("\n[SUCCESS] ALL 17 ROADMAP TESTS PASSED! Multi-scanner import & evaluation verified.")

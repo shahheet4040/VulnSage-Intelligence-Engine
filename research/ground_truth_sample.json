@@ -1,0 +1,41 @@
+{
+  "benchmark_target": "Metasploitable Isolated Lab (192.168.56.101)",
+  "benchmark_date": "2026-11-29",
+  "genuine_vulnerabilities": [
+    {
+      "asset": "192.168.56.101",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Execution",
+      "severity": "Critical"
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "80",
+      "vuln_id": "CVE-2012-1823",
+      "title": "PHP CGI Query String Remote Code Execution",
+      "severity": "High"
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed Information Disclosure",
+      "severity": "High"
+    },
+    {
+      "asset": "192.168.56.101",
+      "port": "3306",
+      "vuln_id": "",
+      "title": "MySQL Database Server Unauthenticated Exposure",
+      "severity": "Medium"
+    }
+  ],
+  "known_false_positives": [
+    {
+      "asset": "192.168.56.101",
+      "port": "25",
+      "title": "Postfix Open Mail Relay"
+    }
+  ]
+}

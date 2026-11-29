@@ -369,6 +369,15 @@ def main():
     vi = sub.add_parser("verify-integrity", help="Verify evidence chain-of-custody audit ledger")
     vi.add_argument("--out", default="reports", help="Reports directory")
 
+    imp = sub.add_parser("import-reports", help="Import and cross-correlate Nmap and OpenVAS XML reports")
+    imp.add_argument("--nmap", help="Path to Nmap XML export")
+    imp.add_argument("--openvas", help="Path to OpenVAS/Greenbone XML export")
+    imp.add_argument("--out", default="reports", help="Reports directory")
+
+    eval_cmd = sub.add_parser("evaluate", help="Benchmark assessment against ground truth labels")
+    eval_cmd.add_argument("--report", required=True, help="Path to assessment JSON report")
+    eval_cmd.add_argument("--ground-truth", default="research/ground_truth_sample.json", help="Path to ground truth JSON")
+
     ui_cmd = sub.add_parser("ui", help="Launch interactive web dashboard on localhost")
     ui_cmd.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
     ui_cmd.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
@@ -390,6 +399,30 @@ def main():
             print(f"[SUCCESS] Recorded review for {args.group_id}: {res['display_status']} by {res['analyst']}")
         elif args.command == "verify-integrity":
             verify_integrity_cmd(args.out)
+        elif args.command == "import-reports":
+            from .importer import import_scan_reports
+            rep = import_scan_reports(nmap_path=args.nmap, openvas_path=args.openvas, output_dir=args.out)
+            print(f"[SUCCESS] Imported and correlated scan reports!")
+            print(f"          Total Findings: {len(rep['findings'])}")
+            print(f"          Report saved to: {Path(args.out).resolve() / 'latest_report.json'}")
+        elif args.command == "evaluate":
+            from .evaluation import evaluate_assessment
+            report_data = json.loads(Path(args.report).read_text(encoding="utf-8"))
+            gt_data = json.loads(Path(args.ground_truth).read_text(encoding="utf-8"))
+            eval_metrics = evaluate_assessment(report_data, gt_data)
+            print("=" * 60)
+            print(f" VulnSage Research Benchmark Evaluation")
+            print(f" Target: {eval_metrics['benchmark_target']}")
+            print("=" * 60)
+            print(f"[*] Raw Observations Ingested: {eval_metrics['raw_observations_count']}")
+            print(f"[*] Correlated Groups Formed:  {eval_metrics['correlated_groups_count']}")
+            print(f"[*] Duplicate Reduction Rate:  {eval_metrics['duplicate_reduction_pct']}")
+            print(f"[*] Precision:                 {eval_metrics['metrics_summary']['precision']}")
+            print(f"[*] Recall:                    {eval_metrics['metrics_summary']['recall']}")
+            print(f"[*] F1-Score:                  {eval_metrics['metrics_summary']['f1_score']}")
+            print(f"[*] Zero Genuine Flaws Hidden: {eval_metrics['zero_vulnerabilities_masked']}")
+            print(f"[*] Estimated Analyst Time Saved: {eval_metrics['metrics_summary']['analyst_hours_saved']}")
+            print("=" * 60)
         elif args.command == "ui":
             from .web.app import start_server
             start_server(host=args.host, port=args.port, open_browser=not args.no_browser)

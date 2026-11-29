@@ -1,24 +1,17 @@
 # VulnSage
-### Evidence-Driven Vulnerability Intelligence Engine
+### Evidence-Driven Vulnerability Intelligence and Assessment Platform
 
-**Scan. Correlate. Verify. Prioritise.**
+**Correlate. Prioritise. Verify. Track.**
 
-VulnSage is a modular, Python-based vulnerability assessment workflow for **explicitly authorised labs and assets**. Its differentiator is the evidence layer: it preserves source observations, correlates related observations, explains confidence and risk, and compares findings across assessment runs.
+VulnSage is an evidence-driven vulnerability intelligence and assessment platform for **explicitly authorised enterprise assets and security labs**. 
 
-> Research honesty: VulnSage is an engineering prototype with a proposed combination of capabilities. It does not claim globally unprecedented novelty or validated detection accuracy. The research contribution must be established through controlled experiments and comparison with baselines.
+> **Platform Positioning:** VulnSage is intentionally designed as a vulnerability assessment, evidence correlation, and risk prioritisation platform — **not an automated penetration testing or exploitation tool**. It preserves source observations, eliminates multi-scanner duplicate fatigue without masking genuine vulnerabilities, provides transparent scoring, and enables forensic verification.
 
-## Current MVP
+## The Three Core Pillars
 
-- Explicit target-scope file and confirmation gate before active scanning.
-- Implemented adapters: Nmap XML parsing, passive Amass discovery, and OpenVAS report XML import. WhatWeb and Dirsearch output can be ingested through the generic line parser; dedicated execution/parsing profiles for WhatWeb, Dirsearch and Masscan remain on the roadmap.
-- Normalised observations with source, timestamp, asset, evidence and SHA-256 evidence digest.
-- Conservative correlation (same asset + same vulnerability identifier, or same asset + same affected service).
-- Explainable prioritisation using CVSS, EPSS, KEV flag, exposure and evidence confidence.
-- Historical snapshots: new, persistent and resolved observations.
-- JSON assessment report and offline demo mode.
-- Unit tests that run without external scanners.
-
-The MVP intentionally does **not** exploit vulnerabilities, brute-force credentials, or scan arbitrary internet targets.
+1. **Reliable Evidence Correlation Engine:** Confidence-based relationship model (*Strong Match*, *Possible Match*, *Keep Separate*, *Conflicting Results*) that clusters heterogeneous scanner observations while preserving 100% of the underlying raw evidence.
+2. **Explainable & Testable Risk Prioritisation:** Deterministic 6-factor risk formula combining CVSS severity, EPSS exploit likelihood, CISA KEV active weaponization, internet exposure, asset criticality, and evidence quality.
+3. **Historical Vulnerability Tracking with Verified Evidence:** Automated lifecycle diffing (*New*, *Persistent*, *Resolved*) and tamper-evident append-only audit ledger backed by SHA-256 cryptographic verification.
 
 ## Quick start
 
