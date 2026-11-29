@@ -180,6 +180,11 @@ def main():
     a.add_argument("--confirm-scope", action="store_true", help="Explicit confirmation of written authorization")
     a.add_argument("--out", default="reports", help="Output directory (default: reports)")
 
+    ui_cmd = sub.add_parser("ui", help="Launch interactive web dashboard on localhost")
+    ui_cmd.add_argument("--host", default="127.0.0.1", help="Host interface (default: 127.0.0.1)")
+    ui_cmd.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
+    ui_cmd.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+
     args = parser.parse_args()
     try:
         if args.command == "demo":
@@ -191,6 +196,9 @@ def main():
             print(json.dumps(scope, indent=2))
         elif args.command == "assess":
             assess(args.scope, args.confirm_scope, args.out)
+        elif args.command == "ui":
+            from .web.app import start_server
+            start_server(host=args.host, port=args.port, open_browser=not args.no_browser)
     except ScopeError as exc:
         print(f"\n[SCOPE ERROR] {exc}")
         sys.exit(1)

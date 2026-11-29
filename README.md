@@ -36,6 +36,21 @@ python -m vulnsage demo
 pytest
 ```
 
+## Interactive Web Dashboard (Localhost App)
+
+VulnSage includes a responsive, dark-mode cybersecurity dashboard with real-time stats, evidence inspection, scan launcher, and diagnostic self-repair:
+
+```bash
+python -m vulnsage ui
+# Or specify host/port:
+python -m vulnsage ui --port 8000
+```
+Open your browser at **http://localhost:8000** to:
+- **Dashboard:** Inspect correlated finding counts, critical/high breakdowns, and temporal lifecycle stats.
+- **Findings Explorer:** Search, filter by severity, and expand findings to see explainable risk math and **SHA-256 evidence digests**.
+- **Assessment Studio:** Configure scopes visually and launch scans with safety gates.
+- **Diagnostics & Auto-Repair:** Check scanner installations and automatically repair/quarantine corrupted historical data.
+
 ## Scope-first operation
 
 Create `scope.example.json`:
