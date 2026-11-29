@@ -159,7 +159,11 @@ class ThreatIntelEngine:
         if not cve.startswith("CVE-"):
             return {}
 
-        # 1. Check curated offline database first
+        # 1. Check local memory cache
+        if cve in self.cache:
+            return self.cache[cve]
+
+        # 2. Check curated offline database
         if cve in CURATED_INTEL_DB:
             intel = dict(CURATED_INTEL_DB[cve])
             intel["cve_id"] = cve
@@ -168,10 +172,6 @@ class ThreatIntelEngine:
             self.cache[cve] = intel
             self._save_cache()
             return intel
-
-        # 2. Check local memory/disk cache
-        if cve in self.cache:
-            return self.cache[cve]
 
         # 3. Optional online lookup (if network available)
         if online_lookup:
