@@ -67,6 +67,62 @@ CURATED_INTEL_DB: dict[str, dict[str, Any]] = {
             "Upgrade OpenSSL to 1.0.1g or rebuild with -DOPENSSL_NO_HEARTBEATS.",
             "Revoke existing SSL private keys and reissue new digital certificates."
         ]
+    },
+    "CVE-2011-2523": {
+        "description": "vsftpd 2.3.4 contains a backdoor triggered by a smile face token leading to root command execution.",
+        "cvss_v3": 9.8,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cwe_id": "CWE-78: OS Command Injection",
+        "epss_score": 0.965,
+        "epss_percentile": 0.995,
+        "kev": {
+            "listed": True,
+            "vendor_project": "vsftpd",
+            "product": "vsftpd daemon",
+            "date_added": "2021-11-03",
+            "required_action": "Upgrade vsftpd package or migrate to supported secure FTP server."
+        },
+        "remediation": [
+            "Remove untrusted vsftpd 2.3.4 package immediately.",
+            "Install verified vsftpd 3.0+ from official vendor repository."
+        ]
+    },
+    "CVE-2021-41773": {
+        "description": "Path traversal flaw in Apache HTTP Server 2.4.49 allows unauthenticated remote code execution.",
+        "cvss_v3": 9.8,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cwe_id": "CWE-22: Path Traversal",
+        "epss_score": 0.972,
+        "epss_percentile": 0.998,
+        "kev": {
+            "listed": True,
+            "vendor_project": "Apache",
+            "product": "HTTP Server",
+            "date_added": "2021-11-03",
+            "required_action": "Upgrade to Apache HTTP Server 2.4.51 or higher."
+        },
+        "remediation": [
+            "Upgrade Apache HTTP Server to version 2.4.51 or higher.",
+            "Disable mod_cgi and alias scripts if not strictly required."
+        ]
+    },
+    "CVE-2012-1823": {
+        "description": "PHP CGI query string argument injection vulnerability allowing remote arbitrary code execution.",
+        "cvss_v3": 7.5,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cwe_id": "CWE-88: Argument Injection",
+        "epss_score": 0.890,
+        "epss_percentile": 0.970,
+        "kev": {
+            "listed": True,
+            "vendor_project": "PHP Group",
+            "product": "PHP",
+            "date_added": "2022-03-25",
+            "required_action": "Apply PHP security update or disable php-cgi."
+        },
+        "remediation": [
+            "Upgrade PHP to patched version or switch from CGI to PHP-FPM."
+        ]
     }
 }
 
@@ -103,11 +159,7 @@ class ThreatIntelEngine:
         if not cve.startswith("CVE-"):
             return {}
 
-        # 1. Check local memory cache
-        if cve in self.cache:
-            return self.cache[cve]
-
-        # 2. Check curated offline database
+        # 1. Check curated offline database first
         if cve in CURATED_INTEL_DB:
             intel = dict(CURATED_INTEL_DB[cve])
             intel["cve_id"] = cve
@@ -116,6 +168,10 @@ class ThreatIntelEngine:
             self.cache[cve] = intel
             self._save_cache()
             return intel
+
+        # 2. Check local memory/disk cache
+        if cve in self.cache:
+            return self.cache[cve]
 
         # 3. Optional online lookup (if network available)
         if online_lookup:

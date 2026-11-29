@@ -158,7 +158,10 @@ def build_report(
     target_criticality_map = scope.get("asset_criticality", {})
     threat_engine = ThreatIntelEngine(Path(reports_dir) / "threat_intel_cache.json")
 
-    for group in groups:
+    # Step 1: Enrich groups with threat intelligence first
+    enriched_groups = threat_engine.enrich_findings(groups)
+
+    for group in enriched_groups:
         evidence = group.get("evidence", [])
         total_observations += len(evidence)
 
@@ -166,9 +169,10 @@ def build_report(
             if not ev.get("integrity_verified", True):
                 tampered_observations += 1
 
-        cvss = max((x.get("cvss", 0) for x in evidence), default=0.0)
-        epss = max((x.get("epss", 0) for x in evidence), default=0.0)
-        kev = any(x.get("kev", False) for x in evidence)
+        intel = group.get("threat_intel", {})
+        cvss = max([x.get("cvss", 0) for x in evidence] + [intel.get("cvss_v3", 0)], default=0.0)
+        epss = max([x.get("epss", 0) for x in evidence] + [intel.get("epss_score", 0)], default=0.0)
+        kev = any(x.get("kev", False) for x in evidence) or intel.get("kev", {}).get("listed", False)
         exposed = any(x.get("exposed", False) for x in evidence)
 
         asset = group.get("asset", "")
@@ -188,8 +192,6 @@ def build_report(
         )
         findings.append({**group, "risk": risk, "asset_criticality": asset_crit})
 
-    # Enrich findings with Phase 2 Threat Intelligence
-    findings = threat_engine.enrich_findings(findings)
     findings.sort(key=lambda x: x["risk"]["score"], reverse=True)
 
     # Build Phase 4 Executive Summary
