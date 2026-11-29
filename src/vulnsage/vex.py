@@ -108,15 +108,20 @@ def export_csaf_vex(report: dict[str, Any], publisher: str = "VulnSage Platform"
 
 def export_defectdojo_findings(report: dict[str, Any]) -> list[dict[str, Any]]:
     """Export findings in DefectDojo generic finding import format."""
+    import re
     dd_findings = []
     for f in report.get("findings", []):
         risk = f.get("risk", {})
+        cwe_raw = str(f.get("threat_intel", {}).get("cwe_id", "0"))
+        cwe_m = re.search(r"CWE-(\d+)", cwe_raw, re.IGNORECASE) or re.search(r"\b(\d+)\b", cwe_raw)
+        cwe_int = int(cwe_m.group(1)) if cwe_m else 0
+
         dd_findings.append({
             "title": f.get("title"),
             "description": f"Asset: {f.get('asset')}:{f.get('port')}\nRelationship: {f.get('relationship')}\nSSVC: {risk.get('ssvc_action')}",
             "severity": risk.get("level", "medium").capitalize(),
             "cve": f.get("vuln_id"),
-            "cwe": int(f.get("threat_intel", {}).get("cwe_id", "0").split("-")[-1]) if "-" in str(f.get("threat_intel", {}).get("cwe_id", "")) else 0,
+            "cwe": cwe_int,
             "mitigation": "\n".join(f.get("threat_intel", {}).get("remediation", ["Apply security patches."])),
             "active": True,
             "verified": f.get("analyst_status") == "confirmed",
