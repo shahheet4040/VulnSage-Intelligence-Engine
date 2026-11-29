@@ -263,6 +263,30 @@ def test_evaluation_benchmark_metrics():
     assert res["f1_score"] == 1.0
     assert res["vulnsage_masking_rate"] == "0.0%"
 
+def test_experiments_e1_through_e4_pipeline():
+    from vulnsage.experiments.runner import run_all_experiments
+    results = run_all_experiments()
+    assert "experiments" in results
+    
+    # E1 check
+    e1 = results["experiments"]["E1_masking_benchmark"]
+    assert len(e1["strategies"]) == 4
+    vulnsage_strat = next(s for s in e1["strategies"] if s["strategy"] == "vulnsage_correlation")
+    assert vulnsage_strat["masked_count"] == 0
+
+    # E2 check (Circularity protection verified)
+    e2 = results["experiments"]["E2_prospective_prioritisation"]
+    assert "Passed" in e2["circularity_protection"]
+    assert e2["vulnsage_brier_calibration_score"] <= 0.25
+
+    # E3 check (Kendall Tau >= 0.85)
+    e3 = results["experiments"]["E3_sensitivity_ablation"]
+    assert e3["mean_kendall_tau"] >= 0.85
+
+    # E4 check (External anchor achieves 100% detection rate)
+    e4 = results["experiments"]["E4_integrity_redteam"]
+    assert e4["detection_rate_with_external_anchor"] == "100.0%"
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -282,4 +306,5 @@ if __name__ == "__main__":
     test_weight_sensitivity_stability()
     test_import_scan_reports_end_to_end(t)
     test_evaluation_benchmark_metrics()
+    test_experiments_e1_through_e4_pipeline()
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

@@ -239,6 +239,10 @@ def main():
     ui_cmd.add_argument("--port", type=int, default=8000, help="Port to listen on")
     ui_cmd.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
 
+    exp_cmd = sub.add_parser("experiment", help="Run academic research experiments (E1 to E5)")
+    exp_cmd.add_argument("--run", choices=["all", "e1", "e2", "e3", "e4", "e5"], default="all", help="Experiment to run")
+    exp_cmd.add_argument("--json", action="store_true", help="Output raw JSON")
+
     args = parser.parse_args()
     try:
         if args.command == "demo":
@@ -326,6 +330,49 @@ def main():
         elif args.command == "ui":
             from .web.app import start_server
             start_server(host=args.host, port=args.port, open_browser=not args.no_browser)
+        elif args.command == "experiment":
+            from .experiments.runner import run_all_experiments
+            results = run_all_experiments()
+            if args.json:
+                print(json.dumps(results, indent=2))
+            else:
+                print("=" * 70)
+                print(" VulnSage Academic Research Evaluation Suite (E1 - E5)")
+                print("=" * 70)
+                # E1
+                e1 = results["experiments"]["E1_masking_benchmark"]
+                print(f"\n[E1: MASKING BENCHMARK] ({e1['sample_size_genuine_vulnerabilities']} Genuine Flaws, 95% Bound: {e1['rule_of_three_upper_bound_at_zero_error']})")
+                for s in e1["strategies"]:
+                    print(f"  • {s['strategy']:<24}: Masking = {s['masking_rate']:<6} (95% CI: {s['masking_ci_formatted']}) | Dedup = {s['duplicate_reduction']}")
+                
+                # E2
+                e2 = results["experiments"]["E2_prospective_prioritisation"]
+                print(f"\n[E2: PROSPECTIVE PRIORITISATION] (KEV Forward Validation +90d, No Circularity)")
+                print(f"  Brier Calibration Score: {e2['vulnsage_brier_calibration_score']}")
+                for s in e2["comparative_metrics"]:
+                    print(f"  • {s['strategy']:<24}: Coverage={s['coverage_recall']:<6} | Efficiency={s['efficiency_precision']:<6} | Effort={s['effort_triage_pct']}")
+
+                # E3
+                e3 = results["experiments"]["E3_sensitivity_ablation"]
+                print(f"\n[E3: SENSITIVITY & ABLATION] (±20% Weight Perturbation)")
+                print(f"  Mean Kendall Tau: {e3['mean_kendall_tau']} ({e3['rank_stability_verdict']})")
+                for fac, info in e3["factor_ablation_impact"].items():
+                    print(f"  • {fac:<22}: Kendall Tau = {info['kendall_tau']} (Displacement = {info['rank_displacement']}, {info['relative_influence']})")
+
+                # E4
+                e4 = results["experiments"]["E4_integrity_redteam"]
+                print(f"\n[E4: INTEGRITY RED-TEAM ADVERSARIAL ATTACKS]")
+                print(f"  Plain Hash Chain Detection:       {e4['detection_rate_plain_hash_chain']}")
+                print(f"  VulnSage External Anchor Defense: {e4['detection_rate_with_external_anchor']}")
+                for sc in e4["attack_scenarios"]:
+                    print(f"  • {sc['attack_vector']:<32}: {sc['detection_status']}")
+
+                # E5
+                e5 = results["experiments"]["E5_analyst_study_protocol"]
+                print(f"\n[E5: ANALYST STUDY PROTOCOL]")
+                print(f"  Status: {e5['disclosure']}")
+                print(f"  Assumed Triage Time: {e5['modeled_baseline_minutes_per_alert']} mins/finding (Bounds: {e5['sensitivity_bounds_minutes']} mins)")
+                print("=" * 70)
     except ScopeError as exc:
         print(f"\n[SCOPE ERROR] {exc}")
         sys.exit(1)

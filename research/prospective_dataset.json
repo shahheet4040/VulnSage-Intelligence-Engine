@@ -1,0 +1,122 @@
+[
+  {
+    "cve_id": "CVE-2024-21413",
+    "title": "Microsoft Outlook Remote Code Execution Vulnerability (MonikerLink)",
+    "cvss": 9.8,
+    "epss": 0.885,
+    "lev": 0.75,
+    "exposed": true,
+    "asset_criticality": "critical",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-27198",
+    "title": "JetBrains TeamCity Authentication Bypass Vulnerability",
+    "cvss": 9.8,
+    "epss": 0.942,
+    "lev": 0.85,
+    "exposed": true,
+    "asset_criticality": "critical",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-3400",
+    "title": "Palo Alto Networks PAN-OS Command Injection Vulnerability",
+    "cvss": 10.0,
+    "epss": 0.968,
+    "lev": 0.90,
+    "exposed": true,
+    "asset_criticality": "critical",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-1709",
+    "title": "ConnectWise ScreenConnect Authentication Bypass Vulnerability",
+    "cvss": 10.0,
+    "epss": 0.955,
+    "lev": 0.88,
+    "exposed": true,
+    "asset_criticality": "high",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-23897",
+    "title": "Jenkins CLI Arbitrary File Read Vulnerability",
+    "cvss": 9.8,
+    "epss": 0.820,
+    "lev": 0.70,
+    "exposed": false,
+    "asset_criticality": "high",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-38063",
+    "title": "Windows TCP/IP Remote Code Execution Vulnerability",
+    "cvss": 9.8,
+    "epss": 0.650,
+    "lev": 0.55,
+    "exposed": false,
+    "asset_criticality": "critical",
+    "added_to_kev_in_90d": false
+  },
+  {
+    "cve_id": "CVE-2024-20353",
+    "title": "Cisco Adaptive Security Appliance Denial of Service Vulnerability",
+    "cvss": 8.6,
+    "epss": 0.780,
+    "lev": 0.60,
+    "exposed": true,
+    "asset_criticality": "high",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-21887",
+    "title": "Ivanti Connect Secure Command Injection Vulnerability",
+    "cvss": 9.1,
+    "epss": 0.930,
+    "lev": 0.85,
+    "exposed": true,
+    "asset_criticality": "critical",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-43451",
+    "title": "Microsoft Windows NTLM Hash Disclosure Spoofing Vulnerability",
+    "cvss": 6.5,
+    "epss": 0.350,
+    "lev": 0.40,
+    "exposed": true,
+    "asset_criticality": "medium",
+    "added_to_kev_in_90d": true
+  },
+  {
+    "cve_id": "CVE-2024-11111",
+    "title": "Hypothetical Memory Corruption in Proprietary Daemon",
+    "cvss": 5.5,
+    "epss": 0.02,
+    "lev": 0.01,
+    "exposed": false,
+    "asset_criticality": "low",
+    "added_to_kev_in_90d": false
+  },
+  {
+    "cve_id": "CVE-2024-22222",
+    "title": "Hypothetical Information Leak in Local Service",
+    "cvss": 4.3,
+    "epss": 0.01,
+    "lev": 0.00,
+    "exposed": false,
+    "asset_criticality": "low",
+    "added_to_kev_in_90d": false
+  },
+  {
+    "cve_id": "CVE-2024-33333",
+    "title": "Hypothetical Cryptographic Weakness in TLS 1.0 Support",
+    "cvss": 3.7,
+    "epss": 0.01,
+    "lev": 0.01,
+    "exposed": false,
+    "asset_criticality": "medium",
+    "added_to_kev_in_90d": false
+  }
+]

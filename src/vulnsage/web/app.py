@@ -168,6 +168,12 @@ def get_sensitivity_analysis(filename: str = "latest_report.json") -> dict[str, 
         "strategy_benchmarks": benchmarks
     }
 
+@app.get("/api/experiments")
+def get_all_experiments_results() -> dict[str, Any]:
+    """Execute and return full research experiment suite results (E1-E5)."""
+    from ..experiments.runner import run_all_experiments
+    return run_all_experiments()
+
 @app.post("/api/integrity/anchor")
 def anchor_ledger() -> dict[str, Any]:
     """Anchor head hash into git tag."""
