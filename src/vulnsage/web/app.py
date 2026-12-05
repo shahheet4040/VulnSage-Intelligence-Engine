@@ -208,6 +208,28 @@ def list_reports() -> dict[str, list[str]]:
     )
     return {"reports": files}
 
+def _load_report_or_empty(filename: str) -> dict[str, Any]:
+    """Load report JSON or return a clean empty report structure when no scans exist yet."""
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        if safe_name in ("latest_report.json", ""):
+            return _hydrate_intelligence_layers({
+                "product": "VulnSage",
+                "generated_at": "",
+                "scope": {"authorised_by": "", "purpose": "Awaiting first real-world assessment", "targets": []},
+                "executive_summary": {
+                    "overall_posture": "Clean Workspace — Ready for Real-World Data",
+                    "strategic_recommendations": ["Upload a real PDF/XML/SARIF/IaC scan report or run an authorized assessment in Assessment & Importer."],
+                },
+                "summary": {"findings": 0, "new": 0, "persistent": 0, "resolved": 0, "attack_chains": 0},
+                "history": {"new": [], "persistent": [], "resolved": [], "resolved_findings": []},
+                "findings": [],
+            })
+        raise HTTPException(status_code=404, detail="Report not found")
+    return _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8", errors="replace")))
+
+
 def _hydrate_intelligence_layers(data: dict[str, Any]) -> dict[str, Any]:
     """Ensure attack_paths, verification_copilot, and remediation_certificate exist on loaded reports."""
     from ..attack_paths import build_attack_paths
@@ -249,15 +271,18 @@ def get_report(filename: str) -> dict[str, Any]:
 
 @app.get("/api/reports/{filename}/html", response_class=HTMLResponse)
 def get_report_html(filename: str) -> str:
+    from ..reporting import export_printable_html_report
     safe_name = _safe_filename(filename)
     json_file = REPORTS_DIR / safe_name
     if not json_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    
+        data = _load_report_or_empty(safe_name)
+        temp_html = REPORTS_DIR / "_empty_brief.html"
+        export_printable_html_report(data, temp_html)
+        return temp_html.read_text(encoding="utf-8", errors="replace")
+
     html_file = REPORTS_DIR / f"{Path(safe_name).stem}.html"
     if not html_file.exists():
         try:
-            from ..reporting import export_printable_html_report
             content = json_file.read_text(encoding="utf-8", errors="replace")
             data = json.loads(content)
             data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
@@ -265,18 +290,14 @@ def get_report_html(filename: str) -> str:
         except Exception as exc:
             logger.warning(f"Failed to generate printable HTML report on-the-fly: {exc}")
             raise HTTPException(status_code=500, detail=f"Failed to render HTML report: {exc}")
-    
+
     return html_file.read_text(encoding="utf-8", errors="replace")
 
 # Standards Interop Endpoints: OpenVEX, CSAF, DefectDojo
 @app.get("/api/vex/openvex")
 def get_openvex_export(filename: str = "latest_report.json", download: int = 0) -> Response:
     safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = json.loads(rep_file.read_text(encoding="utf-8"))
-    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    data = _load_report_or_empty(safe_name)
     vex_doc = export_openvex(data)
     headers = {}
     if download:
@@ -285,50 +306,28 @@ def get_openvex_export(filename: str = "latest_report.json", download: int = 0) 
 
 @app.get("/api/attack-paths")
 def get_attack_paths(filename: str = "latest_report.json") -> dict[str, Any]:
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     return {"chains": data.get("attack_paths", []), "total": len(data.get("attack_paths", []))}
 
 @app.get("/api/remediation/certificate")
 def get_remediation_certificate(filename: str = "latest_report.json") -> dict[str, Any]:
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     return data.get("remediation_certificate", {})
 
 @app.get("/api/remediation/certificate/html", response_class=HTMLResponse)
 def get_remediation_certificate_html(filename: str = "latest_report.json") -> str:
     from ..remediation_diff import render_certificate_html
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     return render_certificate_html(data.get("remediation_certificate", {}))
 
 @app.get("/api/vex/csaf")
 def get_csaf_export(filename: str = "latest_report.json") -> dict[str, Any]:
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = json.loads(rep_file.read_text(encoding="utf-8"))
-    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    data = _load_report_or_empty(filename)
     return export_csaf_vex(data)
 
 @app.get("/api/export/defectdojo")
 def get_defectdojo_export(filename: str = "latest_report.json") -> list[dict[str, Any]]:
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = json.loads(rep_file.read_text(encoding="utf-8"))
-    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    data = _load_report_or_empty(filename)
     return export_defectdojo_findings(data)
 
 @app.get("/api/analysis/sensitivity")
@@ -374,22 +373,14 @@ def orchestrate_agents(payload: AgentOrchestratePayload) -> dict[str, Any]:
 @app.get("/api/export/siem/ecs")
 def export_siem_ecs(filename: str = "latest_report.json") -> dict[str, Any]:
     from ..siem_soar import export_siem_ecs_events
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     events = export_siem_ecs_events(data)
     return {"format": "elastic-ecs-8.11", "count": len(events), "events": events}
 
 @app.get("/api/export/siem/cef")
 def export_siem_cef(filename: str = "latest_report.json") -> Response:
     from ..siem_soar import export_siem_cef_lines
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     return Response(content="\n".join(export_siem_cef_lines(data)), media_type="text/plain")
 
 @app.post("/api/soar/dispatch")
@@ -455,22 +446,34 @@ def generate_api_key_endpoint(payload: ApiKeyPayload) -> dict[str, Any]:
 
 @app.get("/api/ai/brief")
 def get_ai_vapt_brief(filename: str = "latest_report.json") -> dict[str, Any]:
-    safe_name = _safe_filename(filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(filename)
     return data.get("ai_vapt_brief", {})
 
 @app.post("/api/policy/evaluate")
 def evaluate_ci_policy(payload: PolicyEvalPayload) -> dict[str, Any]:
     from ..gate import evaluate_policy_gate
-    safe_name = _safe_filename(payload.filename)
-    rep_file = REPORTS_DIR / safe_name
-    if not rep_file.exists():
-        raise HTTPException(status_code=404, detail="Report not found")
-    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    data = _load_report_or_empty(payload.filename)
     return evaluate_policy_gate(data, max_score=payload.max_score, fail_on_kev=payload.fail_on_kev)
+
+@app.post("/api/system/reset")
+def reset_workspace_runtime_data() -> dict[str, Any]:
+    """Remove all generated reports, uploaded raw evidence, SQLite DB, and reinitialize clean genesis ledger."""
+    import shutil
+    if REPORTS_DIR.exists():
+        for child in REPORTS_DIR.iterdir():
+            if child.name == ".gitkeep":
+                continue
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                try:
+                    child.unlink()
+                except OSError:
+                    pass
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    AuditLedger(REPORTS_DIR / "audit_ledger.jsonl")
+    WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    return {"status": "reset", "message": "All runtime reports, demo artifacts, and workspace history cleared."}
 
 @app.post("/api/threat-intel/sync")
 def sync_live_threat_intel() -> dict[str, Any]:

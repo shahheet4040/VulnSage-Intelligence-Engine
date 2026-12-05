@@ -1087,9 +1087,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Executive PDF/HTML
         </button>
-        <button class="btn btn-primary" onclick="triggerQuickDemo()">
-          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          Run Demo
+        <button class="btn btn-primary" onclick="switchTab('studio')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          Scan / Upload
         </button>
       </div>
     </header>
@@ -1337,19 +1337,19 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
             <div class="form-group">
               <label class="form-label">Authorized By</label>
-              <input type="text" id="scan-author" class="form-input" value="Lab Owner">
+              <input type="text" id="scan-author" class="form-input" placeholder="e.g. Security Lead / App Owner">
             </div>
             <div class="form-group">
               <label class="form-label">Assessment Purpose</label>
-              <input type="text" id="scan-purpose" class="form-input" value="Authorized web app & host posture check">
+              <input type="text" id="scan-purpose" class="form-input" placeholder="e.g. Production / staging security posture audit">
             </div>
             <div class="form-group">
               <label class="form-label">Target Website URL / App / IP</label>
-              <input type="text" id="scan-targets" class="form-input" value="http://127.0.0.1:8000" placeholder="e.g. https://your-app.com, 127.0.0.1">
+              <input type="text" id="scan-targets" class="form-input" placeholder="e.g. https://your-app.com or 192.168.1.10">
             </div>
             <div class="form-group">
               <label class="form-label">Excluded Hosts</label>
-              <input type="text" id="scan-excluded" class="form-input" placeholder="e.g. 192.168.1.1">
+              <input type="text" id="scan-excluded" class="form-input" placeholder="e.g. 192.168.1.1 (optional)">
             </div>
             <div class="form-group" style="padding: 12px; background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: var(--radius-sm);">
               <label style="display: flex; gap: 8px; align-items: center; cursor: pointer;">
@@ -1397,19 +1397,13 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
               </div>
 
               <div class="form-group">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                  <label class="form-label" style="margin: 0;">Nmap XML Export Path</label>
-                  <button class="btn btn-outline btn-sm" onclick="setNmapSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample Nmap</button>
-                </div>
-                <input type="text" id="import-nmap" class="form-input" placeholder="e.g. examples/sample_nmap.xml">
+                <label class="form-label">Nmap XML Export Path</label>
+                <input type="text" id="import-nmap" class="form-input" placeholder="e.g. C:\scans\nmap_prod.xml">
               </div>
 
               <div class="form-group">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                  <label class="form-label" style="margin: 0;">OpenVAS XML Report Path</label>
-                  <button class="btn btn-outline btn-sm" onclick="setOpenvasSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample OpenVAS</button>
-                </div>
-                <input type="text" id="import-openvas" class="form-input" placeholder="e.g. examples/sample_openvas.xml">
+                <label class="form-label">OpenVAS XML Report Path</label>
+                <input type="text" id="import-openvas" class="form-input" placeholder="e.g. C:\scans\openvas_prod.xml">
               </div>
 
               <button class="btn btn-outline" onclick="runReportImport()" id="btn-import-run" style="width: 100%;">
@@ -1479,7 +1473,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <h3 style="font-size: 19px; font-weight: 800;">System Health & Diagnostics</h3>
             <p style="font-size: 13px; color: var(--text-muted);">Runtime environment, security tools, and storage auto-repair status</p>
           </div>
-          <button class="btn btn-primary" onclick="loadDiagnostics()">🔄 Refresh Diagnostics</button>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline" onclick="resetRuntimeDataUI()" style="border-color:rgba(244,63,94,0.4); color:#fda4af;">🗑️ Clear Runtime Data</button>
+            <button class="btn btn-primary" onclick="loadDiagnostics()">🔄 Refresh Diagnostics</button>
+          </div>
         </div>
         <div id="doctor-telemetry-content"></div>
       </section>
@@ -1505,7 +1502,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <p class="card-subtitle">Executes authorized surface discovery, correlation, attack-path chaining, threat intel, CI/CD gate, and Ed25519 custody signing</p>
             <div class="form-group">
               <label class="form-label">Target App URL / Host</label>
-              <input type="text" id="agent-target" class="form-input" value="http://127.0.0.1:8000">
+              <input type="text" id="agent-target" class="form-input" placeholder="e.g. https://your-app.com">
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
               <div>
@@ -1803,8 +1800,14 @@ async function initReports() {
       sel.appendChild(opt);
     });
 
-    if (data.reports.length > 0) {
+    if (data.reports && data.reports.length > 0) {
       loadReport(data.reports[0]);
+    } else {
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = 'latest_report.json';
+      emptyOpt.textContent = 'No reports yet';
+      sel.appendChild(emptyOpt);
+      await loadWorkspaceLatest(currentWorkspaceId);
     }
   } catch(e) {
     showToast('Failed to load assessment reports: ' + e, 'error');
@@ -1902,9 +1905,21 @@ function renderDashboard() {
   // Top Findings
   const topList = document.getElementById('top-findings-list');
   topList.innerHTML = '';
-  findings.slice(0, 5).forEach((f, idx) => {
-    topList.appendChild(buildFindingCard(f, idx));
-  });
+  if (findings.length === 0) {
+    topList.innerHTML = `
+      <div class="glass-card" style="text-align:center; padding:28px;">
+        <h4 style="color:#fff; margin-bottom:6px;">Clean Workspace — Ready for Real-World Data</h4>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">
+          No test or scan data is loaded. Upload a real PDF, SARIF, Trivy, Burp, Nessus, Nmap, OpenVAS, or Cloud IaC report, or scan your target URL directly.
+        </p>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('studio')">+ Add Real Target / Upload Report</button>
+      </div>
+    `;
+  } else {
+    findings.slice(0, 5).forEach((f, idx) => {
+      topList.appendChild(buildFindingCard(f, idx));
+    });
+  }
 }
 
 function escapeHtml(str) {
@@ -2269,7 +2284,18 @@ function renderFindingsList() {
   if (!currentReportData) return;
   const list = document.getElementById('all-findings-list');
   list.innerHTML = '';
-  (currentReportData.findings || []).forEach((f, idx) => {
+  const items = currentReportData.findings || [];
+  if (items.length === 0) {
+    list.innerHTML = `
+      <div class="glass-card" style="text-align:center; padding:28px;">
+        <h4 style="color:#fff; margin-bottom:6px;">No Findings Yet in This Workspace</h4>
+        <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Run a scan or upload a real report in Assessment &amp; Importer to start triaging findings.</p>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('studio')">Go to Assessment &amp; Importer</button>
+      </div>
+    `;
+    return;
+  }
+  items.forEach((f, idx) => {
     list.appendChild(buildFindingCard(f, idx));
   });
 }
@@ -2354,9 +2380,13 @@ async function launchAssessment() {
   }
 
   const targets = document.getElementById('scan-targets').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (targets.length === 0) {
+    showToast('Please enter at least one target URL, hostname, or IP.', 'error');
+    return;
+  }
   const excluded = document.getElementById('scan-excluded').value.split(',').map(s => s.trim()).filter(Boolean);
-  const author = document.getElementById('scan-author').value;
-  const purpose = document.getElementById('scan-purpose').value;
+  const author = document.getElementById('scan-author').value.trim() || 'Security Analyst';
+  const purpose = document.getElementById('scan-purpose').value.trim() || 'Authorized security assessment';
 
   const btn = document.getElementById('btn-launch-scan');
   const fb = document.getElementById('scan-feedback');
@@ -2957,6 +2987,29 @@ async function createApiKeyUI() {
     document.getElementById('apikey-output').textContent = `Key (${d.role}): ${d.api_key}`;
     showToast('RBAC API Key generated!', 'success');
     loadAuthStatusUI();
+  }
+}
+
+async function resetRuntimeDataUI() {
+  if (!confirm('Clear all generated reports, uploaded evidence, and workspace history? (Clean reset to Genesis Block #0)')) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/system/reset', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': getCsrfToken() }
+    });
+    if (res.ok) {
+      showToast('All runtime test/scan data cleared cleanly!', 'success');
+      currentWorkspaceId = 'default';
+      await initWorkspaces();
+      await initReports();
+      switchTab('dashboard');
+    } else {
+      showToast('Reset failed', 'error');
+    }
+  } catch (e) {
+    showToast('Reset error: ' + e, 'error');
   }
 }
 

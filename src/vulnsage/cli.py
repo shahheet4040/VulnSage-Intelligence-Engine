@@ -276,6 +276,10 @@ def main():
     gate_cmd.add_argument("--fail-on-kev", action="store_true", help="Also fail if any CISA KEV CVE is unmitigated")
     gate_cmd.add_argument("--json", action="store_true", help="Output JSON gate decision")
 
+    reset_cmd = sub.add_parser("reset-data", help="Clear all generated reports, raw evidence, and reset ledger/DB for fresh production use")
+    reset_cmd.add_argument("--out", default="reports", help="Reports directory")
+    reset_cmd.add_argument("--yes", action="store_true", help="Confirm deleting all runtime reports and workspace data")
+
     args = parser.parse_args()
     try:
         if args.command == "demo":
@@ -375,6 +379,25 @@ def main():
                 for b in gate_res["blockers"]:
                     print(f"  [BLOCK] {b['title']} ({b['asset']}) - Score {b['score']} | SSVC: {b['ssvc_action']} | {', '.join(b['reasons'])}")
             sys.exit(gate_res["exit_code"])
+        elif args.command == "reset-data":
+            if not args.yes:
+                print("Aborted: pass --yes to confirm clearing all runtime data in reports/.")
+                sys.exit(1)
+            import shutil
+            from .storage import WorkspaceStore
+            rep_dir = Path(args.out)
+            if rep_dir.exists():
+                for child in rep_dir.iterdir():
+                    if child.name == ".gitkeep":
+                        continue
+                    if child.is_dir():
+                        shutil.rmtree(child, ignore_errors=True)
+                    else:
+                        child.unlink()
+            rep_dir.mkdir(parents=True, exist_ok=True)
+            AuditLedger(rep_dir / "audit_ledger.jsonl")
+            WorkspaceStore(rep_dir / "vulnsage.db")
+            print(f"[SUCCESS] Runtime data cleared in '{rep_dir.resolve()}'. Clean Genesis ledger and SQLite workspace ready.")
         elif args.command == "experiment":
             from .experiments.runner import run_all_experiments
             results = run_all_experiments()
