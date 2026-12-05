@@ -371,7 +371,12 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
 
     from ..runner import run_nmap, tool_available
     from ..adapters.nmap import parse_nmap_xml
-    from ..web_probe import probe_web_target, parse_target_components
+    from ..web_probe import (
+        probe_web_target,
+        parse_target_components,
+        scan_common_ports_python,
+        discover_asset_surface_python,
+    )
     from ..correlate import correlate
     from ..history import compare_snapshots
     from ..reporting import build_report, write_report
@@ -395,13 +400,23 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
         if target.lower() in excluded_set or host.lower() in excluded_set:
             continue
 
+        used_nmap = False
         if tool_available("nmap"):
             try:
                 xml = run_nmap(host, REPORTS_DIR)
                 if xml and Path(xml).exists():
                     observations.extend(parse_nmap_xml(str(xml)))
+                    used_nmap = True
             except Exception as e:
                 logger.warning(f"Nmap scan failed for {host}: {e}")
+
+        # Zero-install built-in fallback: pure-Python TCP port scanner + DNS surface discovery
+        if not used_nmap:
+            try:
+                observations.extend(scan_common_ports_python(target))
+                observations.extend(discover_asset_surface_python(target))
+            except Exception as e:
+                logger.warning(f"Built-in Python port/DNS scan failed for {target}: {e}")
 
         # Always perform conservative non-intrusive web/HTTP/TLS posture probe
         try:

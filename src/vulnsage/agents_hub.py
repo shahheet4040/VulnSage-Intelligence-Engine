@@ -13,7 +13,12 @@ from .runner import run_nmap, tool_available
 from .storage import WorkspaceStore
 from .threat_intel import ThreatIntelEngine
 from .vex import export_openvex
-from .web_probe import parse_target_components, probe_web_target
+from .web_probe import (
+    parse_target_components,
+    probe_web_target,
+    scan_common_ports_python,
+    discover_asset_surface_python,
+)
 from .adapters.nmap import parse_nmap_xml
 
 
@@ -24,9 +29,9 @@ def get_agent_registry() -> list[dict[str, Any]]:
             "id": "red-recon-agent",
             "team": "RED",
             "name": "Surface & Recon Agent",
-            "tools": ["Nmap", "Amass", "Passive Web/TLS Probe"],
-            "status": "ACTIVE (Nmap + Probe)" if tool_available("nmap") else "ACTIVE (Passive HTTP/TLS Probe)",
-            "role": "Discovers open ports, HTTP security headers (CSP/HSTS/XFO), and TLS posture under explicit scope confirmation.",
+            "tools": ["Built-in Python TCP Scanner", "Built-in DNS Resolver", "Built-in Web/TLS Probe", "Optional Nmap"],
+            "status": "ACTIVE (Nmap + Built-in Probes)" if tool_available("nmap") else "ACTIVE (Built-in Zero-Install Scanners)",
+            "role": "Discovers open ports, banners, DNS endpoints, HTTP security headers (CSP/HSTS/XFO), and TLS posture with zero external installs required.",
         },
         {
             "id": "red-appsec-agent",
@@ -119,10 +124,15 @@ def run_agent_pipeline(
     observations = []
     comp = parse_target_components(target)
     host = comp["host"]
+    used_nmap = False
     if tool_available("nmap"):
         xml = run_nmap(host, out)
         if xml and Path(xml).exists():
             observations.extend(parse_nmap_xml(str(xml)))
+            used_nmap = True
+    if not used_nmap:
+        observations.extend(scan_common_ports_python(target))
+        observations.extend(discover_asset_surface_python(target))
     observations.extend(probe_web_target(target))
     trace.append({
         "agent": "red-recon-agent",

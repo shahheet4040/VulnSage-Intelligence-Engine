@@ -7,34 +7,66 @@ from .integrity import save_raw_evidence_file, AuditLedger
 logger = logging.getLogger("vulnsage.runner")
 
 SUPPORTED_TOOLS = {
+    "vulnsage-tcp-scanner": {
+        "builtin": True,
+        "description": "Built-in Pure-Python TCP Port & Banner Scanner (replaces Nmap/Masscan locally)",
+        "install_url": "",
+        "install_command": "Built-in Engine (No download required)"
+    },
+    "vulnsage-web-probe": {
+        "builtin": True,
+        "description": "Built-in Passive HTTP/HTTPS Header (CSP/HSTS/XFO) & TLS Posture Inspector",
+        "install_url": "",
+        "install_command": "Built-in Engine (No download required)"
+    },
+    "vulnsage-dns-discovery": {
+        "builtin": True,
+        "description": "Built-in Python DNS & Asset Surface Resolver (replaces basic Amass lookup)",
+        "install_url": "",
+        "install_command": "Built-in Engine (No download required)"
+    },
+    "vulnsage-adapter-bus": {
+        "builtin": True,
+        "description": "Built-in Multi-Format Report Importer (PDF, SARIF, Trivy, CycloneDX, Burp, Nessus, Nmap, OpenVAS)",
+        "install_url": "",
+        "install_command": "Built-in Engine (No download required)"
+    },
     "nmap": {
-        "description": "Network port and service detection scanner",
+        "builtin": False,
+        "description": "Optional External CLI: Deep NSE script & OS fingerprinting (Python TCP scanner runs automatically if absent)",
         "install_url": "https://nmap.org/download.html",
-        "install_command": "winget install Insecure.Nmap  # or 'brew install nmap' / 'apt install nmap'"
+        "install_command": "Optional: winget install Insecure.Nmap"
     },
     "amass": {
-        "description": "In-depth Attack Surface Mapping and Asset Discovery",
+        "builtin": False,
+        "description": "Optional External CLI: Passive subdomain graph enumeration (Python DNS resolver runs automatically if absent)",
         "install_url": "https://github.com/owasp-amass/amass",
-        "install_command": "winget install OWASP.Amass  # or 'brew install amass'"
+        "install_command": "Optional: winget install OWASP.Amass"
     },
     "masscan": {
-        "description": "Mass IP port scanner",
+        "builtin": False,
+        "description": "Optional External Linux CLI: High-speed internet-scale SYN scanner",
         "install_url": "https://github.com/robertdavidgraham/masscan",
-        "install_command": "apt install masscan"
+        "install_command": "Optional (Linux only): apt install masscan"
     }
 }
 
 def tool_available(name: str) -> bool:
+    meta = SUPPORTED_TOOLS.get(name, {})
+    if meta.get("builtin"):
+        return True
     return shutil.which(name) is not None
 
 def diagnose_tools() -> dict[str, dict]:
-    """Check availability of external scanners and return actionable setup guidance."""
+    """Check availability of built-in zero-install engines and optional external scanners."""
     report = {}
     for tool, meta in SUPPORTED_TOOLS.items():
-        installed = tool_available(tool)
+        is_builtin = bool(meta.get("builtin"))
+        installed = True if is_builtin else tool_available(tool)
         report[tool] = {
             "available": installed,
-            "path": shutil.which(tool) if installed else None,
+            "builtin": is_builtin,
+            "path": "built-in (python stdlib)" if is_builtin else (shutil.which(tool) if installed else None),
             "description": meta["description"],
             "install_url": meta["install_url"],
             "install_command": meta["install_command"],

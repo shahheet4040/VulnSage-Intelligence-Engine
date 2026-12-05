@@ -527,6 +527,43 @@ def test_enterprise_adapters_gate_ed25519_and_agents(tmp_path):
         runner.tool_available = orig_avail
 
 
+def test_builtin_zero_install_scanners():
+    import socket
+    from unittest.mock import patch
+    from vulnsage.runner import diagnose_tools
+    from vulnsage.web_probe import scan_common_ports_python, discover_asset_surface_python
+
+    diag = diagnose_tools()
+    assert diag["vulnsage-tcp-scanner"]["available"] is True
+    assert diag["vulnsage-web-probe"]["available"] is True
+    assert diag["vulnsage-dns-discovery"]["available"] is True
+
+    class _FakeSock:
+        def __init__(self, banner: bytes = b""):
+            self._banner = banner
+        def settimeout(self, _t): pass
+        def recv(self, _n): return self._banner
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+
+    def _fake_connect(addr, timeout=0.6):
+        host, port = addr
+        if port == 22:
+            return _FakeSock(b"SSH-2.0-OpenSSH_8.9p1")
+        raise ConnectionRefusedError("closed")
+
+    with patch("vulnsage.web_probe.socket.create_connection", side_effect=_fake_connect):
+        obs_ports = scan_common_ports_python("127.0.0.1", ports=[22, 80], timeout=0.4)
+        assert len(obs_ports) == 1
+        assert obs_ports[0].port == "22"
+        assert "OpenSSH_8.9p1" in obs_ports[0].evidence
+        assert obs_ports[0].source == "vulnsage-tcp-scanner"
+
+    dns_obs = discover_asset_surface_python("localhost")
+    assert len(dns_obs) == 1
+    assert dns_obs[0].source == "vulnsage-dns-discovery"
+
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -551,4 +588,5 @@ if __name__ == "__main__":
     test_attack_paths_copilot_and_remediation_diff(t)
     test_sqlite_multi_app_workspaces(t)
     test_enterprise_adapters_gate_ed25519_and_agents(t)
+    test_builtin_zero_install_scanners()
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

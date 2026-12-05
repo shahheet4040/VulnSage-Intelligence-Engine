@@ -2653,13 +2653,16 @@ async function loadDiagnostics() {
 
     for (const [tool, meta] of Object.entries(d.tools || {})) {
       const avail = meta.available;
+      const isBuiltin = meta.builtin;
+      const badgeCls = avail ? 'badge-low' : 'tag-ssvc-track';
+      const badgeText = isBuiltin ? 'ACTIVE (BUILT-IN)' : (avail ? 'ACTIVE (EXTERNAL)' : 'OPTIONAL (FALLBACK ACTIVE)');
       html += `
-        <div style="background:var(--bg-surface); border:1px solid var(--border); padding:14px 18px; border-radius:var(--radius-md); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="background:var(--bg-surface); border:1px solid var(--border); padding:14px 18px; border-radius:var(--radius-md); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:12px;">
           <div>
-            <strong style="color:#fff; font-size:14px;">${tool}</strong> - <span style="color:var(--text-muted); font-size:12.5px;">${meta.description}</span>
-            <div style="font-size:11.5px; color:var(--text-dim); margin-top:4px;">Command: <code>${meta.install_command}</code></div>
+            <strong style="color:#fff; font-size:14px;">${escapeHtml(tool)}</strong> - <span style="color:var(--text-muted); font-size:12.5px;">${escapeHtml(meta.description)}</span>
+            <div style="font-size:11.5px; color:var(--text-dim); margin-top:4px;">Mode: <code>${escapeHtml(meta.install_command)}</code></div>
           </div>
-          <span class="tag ${avail ? 'badge-low' : 'badge-high'}">${avail ? 'ACTIVE' : 'NOT DETECTED'}</span>
+          <span class="tag ${badgeCls}">${badgeText}</span>
         </div>
       `;
     }

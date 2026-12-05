@@ -3,11 +3,39 @@ import socket
 import ssl
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlparse
 
 from .models import Observation, utc_now
 
 logger = logging.getLogger("vulnsage.web_probe")
+
+COMMON_ENTERPRISE_PORTS: dict[int, str] = {
+    21: "ftp",
+    22: "ssh",
+    23: "telnet",
+    25: "smtp",
+    53: "domain",
+    80: "http",
+    110: "pop3",
+    143: "imap",
+    443: "https",
+    445: "microsoft-ds",
+    587: "submission",
+    993: "imaps",
+    995: "pop3s",
+    1433: "ms-sql-s",
+    3306: "mysql",
+    3389: "ms-wbt-server",
+    5432: "postgresql",
+    6379: "redis",
+    8000: "http-alt",
+    8080: "http-proxy",
+    8443: "https-alt",
+    27017: "mongod",
+}
+
+BANNER_PORTS = {21, 22, 25, 110, 143, 587, 3306}
 
 SECURITY_HEADERS = [
     ("Strict-Transport-Security", "Missing HSTS Security Header", 5.3, "CWE-319"),
@@ -201,3 +229,111 @@ def probe_web_target(raw_target: str, timeout: float = 4.0) -> list[Observation]
             pass
 
     return observations
+
+
+def scan_common_ports_python(
+    raw_target: str,
+    ports: list[int] | None = None,
+    timeout: float = 0.6,
+) -> list[Observation]:
+    """
+    Zero-install pure-Python TCP port & banner scanner (fallback when nmap is not installed).
+    Scans common enterprise ports on the explicitly authorized host using non-blocking connect.
+    """
+    comp = parse_target_components(raw_target)
+    host = comp["host"]
+    if ports is not None:
+        port_list = list(ports)
+    else:
+        port_list = list(COMMON_ENTERPRISE_PORTS.keys())
+        if comp["port"].isdigit():
+            p_int = int(comp["port"])
+            if p_int not in port_list and 1 <= p_int <= 65535:
+                port_list.append(p_int)
+
+    is_external = host not in ("127.0.0.1", "localhost", "::1") and not host.startswith(("10.", "192.168.", "172.16."))
+    now = utc_now()
+
+    def _probe_port(p: int) -> tuple[int, str] | None:
+        try:
+            with socket.create_connection((host, p), timeout=timeout) as s:
+                banner = ""
+                if p in BANNER_PORTS:
+                    s.settimeout(0.5)
+                    try:
+                        banner = s.recv(256).decode("utf-8", errors="replace").strip()
+                    except Exception:
+                        banner = ""
+                return (p, banner)
+        except Exception:
+            return None
+
+    open_ports: list[tuple[int, str]] = []
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        futures = {pool.submit(_probe_port, p): p for p in port_list}
+        for fut in as_completed(futures):
+            res = fut.result()
+            if res is not None:
+                open_ports.append(res)
+
+    open_ports.sort(key=lambda x: x[0])
+    observations: list[Observation] = []
+    for p, banner in open_ports:
+        svc = COMMON_ENTERPRISE_PORTS.get(p, "custom-tcp")
+        ev = f"TCP/{p} open ({svc}) detected by VulnSage built-in Python scanner."
+        if banner:
+            ev += f" Banner: {banner[:140]}"
+        cvss = 3.5 if p in (21, 23, 445, 3306, 3389, 6379, 27017) and is_external else 0.0
+        observations.append(
+            Observation(
+                asset=host,
+                title=f"Open service: {svc}",
+                source="vulnsage-tcp-scanner",
+                evidence=ev,
+                observed_at=now,
+                port=str(p),
+                protocol="tcp",
+                service=f"tcp/{p}/{svc}",
+                tool_version="VulnSage Python Port Scanner v0.2.2",
+                cvss=cvss,
+                exposed=is_external,
+                confidence=0.85,
+                details={"port": str(p), "protocol": "tcp", "banner": banner},
+            )
+        )
+    return observations
+
+
+def discover_asset_surface_python(raw_target: str) -> list[Observation]:
+    """
+    Zero-install pure-Python DNS & asset surface resolver (replaces amass for basic host mapping).
+    """
+    comp = parse_target_components(raw_target)
+    host = comp["host"]
+    now = utc_now()
+    resolved_ips: list[str] = []
+    try:
+        infos = socket.getaddrinfo(host, None)
+        resolved_ips = sorted({str(info[4][0]) for info in infos if info and info[4]})
+    except Exception:
+        pass
+
+    if not resolved_ips:
+        return []
+
+    is_external = host not in ("127.0.0.1", "localhost", "::1") and not host.startswith(("10.", "192.168.", "172.16."))
+    return [
+        Observation(
+            asset=host,
+            title=f"DNS Asset Surface Resolved ({len(resolved_ips)} endpoint IP(s))",
+            source="vulnsage-dns-discovery",
+            evidence=f"Target '{host}' resolves via system DNS to: {', '.join(resolved_ips)}",
+            observed_at=now,
+            service="dns/asset-discovery",
+            tool_version="VulnSage Python DNS Discovery v0.2.2",
+            cvss=0.0,
+            exposed=is_external,
+            confidence=0.90,
+            details={"resolved_ips": resolved_ips},
+        )
+    ]
