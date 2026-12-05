@@ -888,6 +888,75 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       margin-top: 4px;
     }
 
+    /* Attack-Path Context Graph & Copilot & Remediation Diff */
+    .context-graph-wrap {
+      background: #070c16;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      overflow-x: auto;
+      position: relative;
+    }
+
+    .chain-selector {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .chain-pill {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .chain-pill:hover { border-color: var(--accent); color: #fff; }
+    .chain-pill.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    }
+
+    .attack-edge-line {
+      stroke-dasharray: 6 4;
+      animation: dashFlow 1.8s linear infinite;
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -20; }
+    }
+
+    .copilot-panel {
+      background: rgba(139, 92, 246, 0.06);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin: 16px 0;
+    }
+
+    .copilot-cmd-box {
+      background: #050911;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #38bdf8;
+    }
+
     /* Toast Notification System */
     #toast-container {
       position: fixed;
@@ -1165,6 +1234,44 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             
             <div style="background: rgba(6, 182, 212, 0.06); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: var(--radius-sm); padding: 12px; margin-top: 14px; font-size: 12px; color: var(--text-muted);">
               🛡️ <strong>Zero-Masking Guarantee:</strong> Discrepancies between scanners are flagged as <code>conflicting_results</code> or preserved as <code>distinct_observation</code>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Attack-Path Chaining (Interactive Context Graph) & One-Click VEX / Remediation Diff -->
+        <div class="glass-card" style="margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+            <div>
+              <h4 class="card-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--critical)" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="7.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="16.7"/></svg>
+                Attack-Path Chaining (Context Graph)
+              </h4>
+              <p class="card-subtitle" style="margin-bottom: 0;">Automatically links exposed ports, misconfigurations, and CVEs on each host into exploitable attack chains</p>
+            </div>
+            <span id="attack-chain-badge" class="tag badge-critical">0 Exploitable Chains</span>
+          </div>
+
+          <div class="chain-selector" id="attack-chain-selector"></div>
+          <div class="context-graph-wrap" id="attack-context-graph">
+            <div style="color: var(--text-dim); font-size: 12.5px; padding: 14px;">Analyzing correlated findings for multi-stage attack chains...</div>
+          </div>
+          <div id="attack-chain-narrative" style="margin-top: 12px; font-size: 12.5px; color: var(--text-muted);"></div>
+        </div>
+
+        <!-- One-Click OpenVEX & Remediation Diff Certificate -->
+        <div class="glass-card" style="margin-bottom: 28px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+            <div>
+              <h4 class="card-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                One-Click VEX &amp; Before/After Risk Reduction Diff
+              </h4>
+              <p class="card-subtitle" style="margin-bottom: 8px;">Resolved CVEs are automatically marked <code>"fixed"</code> in OpenVEX and attested in a ledger-backed certificate</p>
+              <div id="remediation-diff-pills" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button class="btn btn-outline btn-sm" onclick="downloadOpenVex()">📥 Download OpenVEX (.json)</button>
+              <button class="btn btn-primary btn-sm" onclick="openRemediationCertificate()">📜 View Risk Reduction Certificate</button>
             </div>
           </div>
         </div>
@@ -1532,12 +1639,181 @@ function renderDashboard() {
       : 'Comprehensive multi-source security assessment conducted.';
   }
 
+  // Render Attack-Path Chaining Context Graph & Remediation Diff
+  renderAttackPathsSection();
+  renderRemediationSection();
+
   // Top Findings
   const topList = document.getElementById('top-findings-list');
   topList.innerHTML = '';
   findings.slice(0, 5).forEach((f, idx) => {
     topList.appendChild(buildFindingCard(f, idx));
   });
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderAttackPathsSection() {
+  const chains = (currentReportData && currentReportData.attack_paths) || [];
+  const badge = document.getElementById('attack-chain-badge');
+  const selector = document.getElementById('attack-chain-selector');
+  const graphBox = document.getElementById('attack-context-graph');
+  const narrative = document.getElementById('attack-chain-narrative');
+
+  badge.textContent = `${chains.length} Exploitable Chain${chains.length === 1 ? '' : 's'}`;
+  selector.innerHTML = '';
+
+  if (chains.length === 0) {
+    graphBox.innerHTML = '<div style="color:var(--text-dim); font-size:12.5px; padding:14px;">No multi-stage attack chains detected in the current report.</div>';
+    narrative.textContent = '';
+    return;
+  }
+
+  chains.forEach((ch, i) => {
+    const pill = document.createElement('button');
+    pill.className = 'chain-pill' + (i === 0 ? ' active' : '');
+    pill.textContent = `${ch.asset} • ${ch.chain_score}/100 (${ch.chain_severity.toUpperCase()})`;
+    pill.onclick = () => selectAttackChain(i);
+    selector.appendChild(pill);
+  });
+
+  selectAttackChain(0);
+}
+
+function selectAttackChain(index) {
+  const chains = (currentReportData && currentReportData.attack_paths) || [];
+  const ch = chains[index];
+  if (!ch) return;
+
+  document.querySelectorAll('#attack-chain-selector .chain-pill').forEach((p, i) => {
+    p.classList.toggle('active', i === index);
+  });
+
+  const graphBox = document.getElementById('attack-context-graph');
+  const narrative = document.getElementById('attack-chain-narrative');
+
+  const stageOrder = ['entry_surface', 'weakness', 'exploit', 'impact'];
+  const stageTitles = {
+    entry_surface: '1. ENTRY SURFACE',
+    weakness: '2. WEAKNESS / CONFIG',
+    exploit: '3. EXPLOIT / CVE',
+    impact: '4. ASSET IMPACT'
+  };
+  const stageColors = {
+    entry_surface: '#06b6d4',
+    weakness: '#f59e0b',
+    exploit: '#f43f5e',
+    impact: '#8b5cf6'
+  };
+
+  const activeStages = stageOrder.filter(st => ch.nodes.some(n => n.stage === st));
+  const colWidth = 240;
+  const svgW = Math.max(760, activeStages.length * colWidth + 40);
+
+  const nodesByStage = {};
+  activeStages.forEach(st => {
+    nodesByStage[st] = ch.nodes.filter(n => n.stage === st);
+  });
+  const maxRows = Math.max(...activeStages.map(st => nodesByStage[st].length), 1);
+  const svgH = Math.max(210, maxRows * 86 + 70);
+
+  const coords = {};
+  let svgParts = [];
+
+  activeStages.forEach((st, colIdx) => {
+    const x = 30 + colIdx * colWidth;
+    svgParts.push(`<text x="${x}" y="24" fill="#94a3b8" font-size="10.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${stageTitles[st]}</text>`);
+    nodesByStage[st].forEach((node, rowIdx) => {
+      const y = 44 + rowIdx * 82;
+      coords[node.id] = { x: x, y: y, cx: x + 95, cy: y + 30 };
+    });
+  });
+
+  // Edges first
+  (ch.edges || []).forEach(ed => {
+    const a = coords[ed.from];
+    const b = coords[ed.to];
+    if (!a || !b) return;
+    const x1 = a.x + 190;
+    const y1 = a.cy;
+    const x2 = b.x;
+    const y2 = b.cy;
+    const mx = (x1 + x2) / 2;
+    svgParts.push(`
+      <path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="rgba(6, 182, 212, 0.55)" stroke-width="2" class="attack-edge-line"/>
+      <circle cx="${x2}" cy="${y2}" r="3.5" fill="#06b6d4"/>
+    `);
+  });
+
+  // Nodes
+  ch.nodes.forEach(node => {
+    const c = coords[node.id];
+    if (!c) return;
+    const col = stageColors[node.stage] || '#06b6d4';
+    const sub = node.vuln_id ? node.vuln_id : (node.port ? `Port ${node.port}` : `${node.score} pts`);
+    svgParts.push(`
+      <g style="cursor:pointer;" onclick="focusChainNode('${escapeHtml(node.vuln_id || node.full_title)}')">
+        <rect x="${c.x}" y="${c.y}" width="190" height="60" rx="8" fill="#111a2e" stroke="${col}" stroke-width="1.6"/>
+        <rect x="${c.x}" y="${c.y}" width="5" height="60" rx="2" fill="${col}"/>
+        <text x="${c.x + 14}" y="${c.y + 24}" fill="#f8fafc" font-size="11.5" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">${escapeHtml(node.label.slice(0, 24))}</text>
+        <text x="${c.x + 14}" y="${c.y + 44}" fill="${col}" font-size="10.5" font-weight="600" font-family="JetBrains Mono, monospace">${escapeHtml(sub)} • ${node.score} pts</text>
+      </g>
+    `);
+  });
+
+  graphBox.innerHTML = `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${svgParts.join('')}</svg>`;
+  narrative.innerHTML = `<strong style="color:#fff;">Attack Chain Story:</strong> ${escapeHtml(ch.narrative)} <span style="color:var(--text-dim);">(Click any node to filter it in Triage Center)</span>`;
+}
+
+function focusChainNode(query) {
+  if (!query) return;
+  switchTab('findings');
+  const inp = document.getElementById('filter-search');
+  if (inp) {
+    inp.value = query;
+    filterFindings();
+  }
+}
+
+function renderRemediationSection() {
+  const pills = document.getElementById('remediation-diff-pills');
+  if (!pills || !currentReportData) return;
+  const cert = currentReportData.remediation_certificate || {};
+  const sum = currentReportData.summary || {};
+
+  pills.innerHTML = `
+    <span class="tag" style="background:rgba(59,130,246,0.16); color:#93c5fd; border:1px solid rgba(59,130,246,0.4);">New: ${sum.new ?? 0}</span>
+    <span class="tag" style="background:rgba(245,158,11,0.16); color:#fde047; border:1px solid rgba(245,158,11,0.4);">Persistent: ${sum.persistent ?? 0}</span>
+    <span class="tag badge-low">Resolved / VEX Fixed: ${cert.resolved_count ?? sum.resolved ?? 0}</span>
+    <span class="tag" style="background:rgba(6,182,212,0.15); color:var(--accent); border:1px solid rgba(6,182,212,0.4);">Risk Reduction: ${cert.risk_reduction_pct ?? 0}%</span>
+    <span class="tag" style="background:#080d17; color:#cbd5e1; border:1px solid var(--border); font-family:'JetBrains Mono',monospace;">Cert: ${escapeHtml(cert.certificate_id || 'PENDING')}</span>
+  `;
+}
+
+function downloadOpenVex() {
+  const sel = document.getElementById('report-select').value || 'latest_report.json';
+  window.location.href = `/api/vex/openvex?filename=${encodeURIComponent(sel)}&download=1`;
+}
+
+function openRemediationCertificate() {
+  const sel = document.getElementById('report-select').value || 'latest_report.json';
+  window.open(`/api/remediation/certificate/html?filename=${encodeURIComponent(sel)}`, '_blank');
+}
+
+async function copyCopilotCmd(encodedCmd) {
+  const cmd = decodeURIComponent(encodedCmd);
+  try {
+    await navigator.clipboard.writeText(cmd);
+    showToast('Verification command copied to clipboard!', 'success');
+  } catch (e) {
+    showToast('Copy command manually: ' + cmd, 'info');
+  }
 }
 
 // Build Finding Card HTML Element
@@ -1638,6 +1914,42 @@ function buildFindingCard(f, idx) {
           ${factorRows}
         </tbody>
       </table>
+
+      <!-- Conflict Resolution & Verification Copilot -->
+      ${f.verification_copilot ? `
+        <div class="copilot-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+            <strong style="color:#c4b5fd; font-size:13px;">🤖 Conflict Resolution &amp; Verification Copilot</strong>
+            <span class="tag" style="background:rgba(139,92,246,0.2); color:#ddd6fe; border:1px solid rgba(139,92,246,0.4);">
+              ${escapeHtml((f.verification_copilot.mode || 'verification').replace(/_/g, ' ').toUpperCase())}
+            </span>
+          </div>
+          <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">${escapeHtml(f.verification_copilot.priority_reason)}</div>
+          ${(f.verification_copilot.conflicting_observations || []).length > 1 ? `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+              ${f.verification_copilot.conflicting_observations.map(c => `
+                <div style="background:#080d17; border:1px solid var(--border); border-radius:6px; padding:9px; font-size:11.5px;">
+                  <strong style="color:var(--accent);">${escapeHtml(c.source)}</strong> (CVSS ${c.cvss})
+                  <div style="color:#e2e8f0; margin-top:2px;">${escapeHtml(c.title)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${(f.verification_copilot.commands || []).map(cmdObj => `
+            <div style="margin-top:8px;">
+              <div style="font-size:11px; font-weight:700; color:#94a3b8;">${escapeHtml(cmdObj.label)}</div>
+              <div class="copilot-cmd-box">
+                <code style="overflow-x:auto;">${escapeHtml(cmdObj.command)}</code>
+                <button class="btn btn-outline btn-sm" onclick="copyCopilotCmd('${encodeURIComponent(cmdObj.command)}')">Copy</button>
+              </div>
+              <div style="font-size:11px; color:var(--text-dim); margin-top:4px;">
+                <span style="color:#fca5a5;">If Vulnerable:</span> ${escapeHtml(cmdObj.expected_if_true)} &nbsp;|&nbsp;
+                <span style="color:#6ee7b7;">If Safe:</span> ${escapeHtml(cmdObj.expected_if_false)}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
 
       <!-- Analyst Triage Panel -->
       <div class="triage-panel">

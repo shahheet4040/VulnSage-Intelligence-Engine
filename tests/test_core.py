@@ -330,6 +330,67 @@ def test_uploaded_pdf_and_web_probe_parsing(tmp_path):
     assert len(j_obs) == 1
     assert j_obs[0].cwe_id == "CWE-287"
 
+def test_attack_paths_copilot_and_remediation_diff(tmp_path):
+    from vulnsage.attack_paths import build_attack_paths
+    from vulnsage.copilot import build_verification_copilot
+    from vulnsage.remediation_diff import build_remediation_certificate, render_certificate_html
+
+    # 1. Build a baseline report with 3 findings on 10.0.0.5 (port + CSP weakness + CVE RCE)
+    f_port = Observation(asset="10.0.0.5", title="Open service: http", source="nmap", evidence="80/tcp open", observed_at=utc_now(), port="80", service="tcp/80/http", cvss=0.0)
+    f_csp = Observation(asset="10.0.0.5", title="Missing Content-Security-Policy Header", source="zap", evidence="No CSP", observed_at=utc_now(), port="80", service="tcp/80/http", cvss=4.3, cwe_id="CWE-693", exposed=True)
+    f_rce = Observation(asset="10.0.0.5", title="Apache Path Traversal & RCE", source="openvas", evidence="Apache 2.4.49", observed_at=utc_now(), vuln_id="CVE-2021-41773", port="80", service="tcp/80/http", cvss=9.8, kev=True, exposed=True)
+
+    g_before = correlate([f_port, f_csp, f_rce])
+    rep_before = build_report(g_before, compare_snapshots(None, g_before), {"authorised_by": "QA", "purpose": "Before patch", "targets": ["10.0.0.5"], "asset_criticality": {"10.0.0.5": "high"}}, reports_dir=tmp_path)
+    before_path = tmp_path / "before.json"
+    before_path.write_text(json.dumps(rep_before), encoding="utf-8")
+
+    # Verify Attack-Path Chaining linked all 3 stages + impact
+    assert len(rep_before["attack_paths"]) == 1
+    chain = rep_before["attack_paths"][0]
+    stages = {n["stage"] for n in chain["nodes"]}
+    assert {"entry_surface", "weakness", "exploit", "impact"} <= stages
+    assert len(chain["edges"]) >= 3
+
+    # Verify Conflict Resolution Copilot on a conflicting finding
+    conflict_finding = {
+        "asset": "10.0.0.5",
+        "port": "3306",
+        "service": "tcp/3306/mysql",
+        "title": "MySQL Root Authentication Bypass",
+        "relationship": "conflicting_results",
+        "conflict_flag": True,
+        "risk": {"score": 82.0, "ssvc_action": "Attend"},
+        "evidence": [
+            {"source": "scanner_a", "title": "MySQL Open", "cvss": 9.8, "evidence": "Unauthenticated"},
+            {"source": "scanner_b", "title": "MySQL Protected", "cvss": 1.0, "evidence": "Access denied"},
+        ],
+    }
+    cop = build_verification_copilot(conflict_finding)
+    assert cop["mode"] == "conflict_resolution"
+    assert cop["needs_attention"] is True
+    assert len(cop["conflicting_observations"]) == 2
+    assert any("mysql" in c["command"].lower() for c in cop["commands"])
+
+    # 2. Simulate post-patch scan where CVE-2021-41773 is fixed
+    g_after = correlate([f_port, f_csp])
+    hist_after = compare_snapshots(str(before_path), g_after)
+    rep_after = build_report(g_after, hist_after, {"authorised_by": "QA", "purpose": "After patch", "targets": ["10.0.0.5"], "asset_criticality": {"10.0.0.5": "high"}}, reports_dir=tmp_path)
+
+    cert = rep_after["remediation_certificate"]
+    assert cert["resolved_count"] == 1
+    assert "CVE-2021-41773" in cert["resolved_cves"]
+    assert cert["risk_reduction_pct"] > 50.0
+    assert len(cert["certificate_sha256"]) == 64
+    assert "Risk Reduction Certificate" in render_certificate_html(cert)
+
+    # Verify OpenVEX automatically marks resolved CVE as "fixed"
+    vex_after = export_openvex(rep_after)
+    fixed_stmts = [s for s in vex_after["statements"] if s["vulnerability"]["name"] == "CVE-2021-41773"]
+    assert len(fixed_stmts) == 1
+    assert fixed_stmts[0]["status"] == "fixed"
+
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -351,4 +412,5 @@ if __name__ == "__main__":
     test_evaluation_benchmark_metrics()
     test_experiments_e1_through_e4_pipeline()
     test_uploaded_pdf_and_web_probe_parsing(t)
+    test_attack_paths_copilot_and_remediation_diff(t)
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

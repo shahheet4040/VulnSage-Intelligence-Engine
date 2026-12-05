@@ -66,10 +66,25 @@ def compare_snapshots(previous_path: str | None, current_groups: list[dict[str, 
     total_prev = len(previous_ids)
     remediation_pct = round((len(resolved_ids) / total_prev * 100), 1) if total_prev > 0 else 0.0
 
+    resolved_findings = []
+    for rid in resolved_ids:
+        prev_item = previous_map.get(rid, {})
+        resolved_findings.append({
+            "group_id": rid,
+            "asset": prev_item.get("asset", ""),
+            "port": prev_item.get("port", ""),
+            "vuln_id": prev_item.get("vuln_id", ""),
+            "title": prev_item.get("title", "Resolved Finding"),
+            "previous_score": float(prev_item.get("risk", {}).get("score", 0.0)),
+            "previous_level": prev_item.get("risk", {}).get("level", "low"),
+            "sources": prev_item.get("sources", []),
+        })
+
     return {
         "new": new_ids,
         "persistent": persistent_ids,
         "resolved": resolved_ids,
+        "resolved_findings": resolved_findings,
         "trend_analysis": {
             "current_total_risk": round(current_risk_sum, 1),
             "previous_total_risk": round(previous_risk_sum, 1),

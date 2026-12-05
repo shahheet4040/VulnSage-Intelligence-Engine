@@ -105,6 +105,27 @@ def list_reports() -> dict[str, list[str]]:
     )
     return {"reports": files}
 
+def _hydrate_intelligence_layers(data: dict[str, Any]) -> dict[str, Any]:
+    """Ensure attack_paths, verification_copilot, and remediation_certificate exist on loaded reports."""
+    from ..attack_paths import build_attack_paths
+    from ..copilot import build_verification_copilot
+    from ..remediation_diff import build_remediation_certificate
+
+    data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+    for f in data.get("findings", []):
+        if "verification_copilot" not in f:
+            f["verification_copilot"] = build_verification_copilot(f)
+    if "attack_paths" not in data:
+        data["attack_paths"] = build_attack_paths(data.get("findings", []))
+    if "remediation_certificate" not in data:
+        try:
+            ledger_info = AuditLedger(REPORTS_DIR / "audit_ledger.jsonl").verify_chain()
+        except Exception:
+            ledger_info = {}
+        data["remediation_certificate"] = build_remediation_certificate(data, ledger_status=ledger_info)
+    return data
+
+
 @app.get("/api/reports/{filename}")
 def get_report(filename: str) -> dict[str, Any]:
     safe_name = _safe_filename(filename)
@@ -114,7 +135,7 @@ def get_report(filename: str) -> dict[str, Any]:
     try:
         content = report_file.read_text(encoding="utf-8", errors="replace")
         data = json.loads(content)
-        return apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
+        return _hydrate_intelligence_layers(data)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to read report: {exc}")
 
@@ -141,14 +162,46 @@ def get_report_html(filename: str) -> str:
 
 # Standards Interop Endpoints: OpenVEX, CSAF, DefectDojo
 @app.get("/api/vex/openvex")
-def get_openvex_export(filename: str = "latest_report.json") -> dict[str, Any]:
+def get_openvex_export(filename: str = "latest_report.json", download: int = 0) -> Response:
     safe_name = _safe_filename(filename)
     rep_file = REPORTS_DIR / safe_name
     if not rep_file.exists():
         raise HTTPException(status_code=404, detail="Report not found")
     data = json.loads(rep_file.read_text(encoding="utf-8"))
     data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
-    return export_openvex(data)
+    vex_doc = export_openvex(data)
+    headers = {}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{Path(safe_name).stem}.openvex.json"'
+    return JSONResponse(content=vex_doc, headers=headers)
+
+@app.get("/api/attack-paths")
+def get_attack_paths(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return {"chains": data.get("attack_paths", []), "total": len(data.get("attack_paths", []))}
+
+@app.get("/api/remediation/certificate")
+def get_remediation_certificate(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return data.get("remediation_certificate", {})
+
+@app.get("/api/remediation/certificate/html", response_class=HTMLResponse)
+def get_remediation_certificate_html(filename: str = "latest_report.json") -> str:
+    from ..remediation_diff import render_certificate_html
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return render_certificate_html(data.get("remediation_certificate", {}))
 
 @app.get("/api/vex/csaf")
 def get_csaf_export(filename: str = "latest_report.json") -> dict[str, Any]:

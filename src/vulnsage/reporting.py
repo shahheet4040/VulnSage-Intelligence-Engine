@@ -6,6 +6,9 @@ from .risk import prioritise
 from .review import apply_reviews_to_report
 from .integrity import AuditLedger
 from .threat_intel import ThreatIntelEngine
+from .attack_paths import build_attack_paths
+from .copilot import build_verification_copilot
+from .remediation_diff import build_remediation_certificate
 
 def build_executive_summary(findings: list[dict[str, Any]], history: dict[str, Any], scope: dict[str, Any]) -> dict[str, Any]:
     """Phase 4 Executive Summary for C-suite and security leadership."""
@@ -194,12 +197,25 @@ def build_report(
 
     findings.sort(key=lambda x: x["risk"]["score"], reverse=True)
 
+    # Refresh trend_analysis using newly computed risk scores
+    trend = history.get("trend_analysis")
+    if isinstance(trend, dict):
+        cur_risk_sum = round(sum(float(f.get("risk", {}).get("score", 0.0)) for f in findings), 1)
+        prev_risk_sum = float(trend.get("previous_total_risk", 0.0))
+        risk_delta = round(cur_risk_sum - prev_risk_sum, 1)
+        trend["current_total_risk"] = cur_risk_sum
+        trend["risk_delta"] = risk_delta
+        trend["trend_direction"] = "increasing" if risk_delta > 5.0 else "decreasing" if risk_delta < -5.0 else "stable"
+
     # Build Phase 4 Executive Summary
     exec_summary = build_executive_summary(findings, history, scope)
 
+    # Build Attack-Path Chaining Context Graphs
+    attack_paths = build_attack_paths(findings)
+
     report = {
         "product": "VulnSage",
-        "schema_version": "2.1",
+        "schema_version": "2.2",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "scope": {
             "authorised_by": scope.get("authorised_by", ""),
@@ -216,13 +232,26 @@ def build_report(
             "findings": len(findings),
             "new": len(history.get("new", [])),
             "persistent": len(history.get("persistent", [])),
-            "resolved": len(history.get("resolved", []))
+            "resolved": len(history.get("resolved", [])),
+            "attack_chains": len(attack_paths)
         },
         "history": history,
+        "attack_paths": attack_paths,
         "findings": findings
     }
 
     report = apply_reviews_to_report(report, reports_dir=reports_dir)
+
+    # Attach Conflict Resolution Copilot playbooks after review state is applied
+    for f in report.get("findings", []):
+        f["verification_copilot"] = build_verification_copilot(f)
+
+    # Build Before vs. After Risk Reduction Certificate tied to AuditLedger
+    try:
+        ledger_info = AuditLedger(Path(reports_dir) / "audit_ledger.jsonl").verify_chain()
+    except Exception:
+        ledger_info = {}
+    report["remediation_certificate"] = build_remediation_certificate(report, ledger_status=ledger_info)
     return report
 
 def write_report(report: dict[str, Any], path: str | Path) -> None:
@@ -247,5 +276,17 @@ def write_report(report: dict[str, Any], path: str | Path) -> None:
                 "generated_at": report.get("generated_at")
             }
         )
+        cert = report.get("remediation_certificate")
+        if cert and cert.get("resolved_count", 0) > 0 and p.name == "latest_report.json":
+            ledger.append_event(
+                event_type="REMEDIATION_CERTIFICATE_ISSUED",
+                actor="vulnsage-engine",
+                data={
+                    "certificate_id": cert.get("certificate_id"),
+                    "certificate_sha256": cert.get("certificate_sha256"),
+                    "resolved_count": cert.get("resolved_count"),
+                    "risk_reduction_pct": cert.get("risk_reduction_pct"),
+                }
+            )
     except Exception:
         pass
