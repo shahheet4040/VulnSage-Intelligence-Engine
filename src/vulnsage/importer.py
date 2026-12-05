@@ -107,3 +107,118 @@ def import_scan_reports(
     write_report(report, out / f"import_assessment_{report['generated_at'][:10]}.json")
 
     return report
+
+
+def import_uploaded_report(
+    file_bytes: bytes,
+    filename: str,
+    output_dir: str | Path = "reports",
+    default_asset: str = "",
+) -> dict[str, Any]:
+    """
+    Ingest an uploaded report file (PDF, Nmap XML, OpenVAS XML, JSON/JSONL, or TXT)
+    directly from the browser UI, archive its raw bytes into the cryptographic vault,
+    correlate findings, enrich with threat intelligence, and update latest_report.json.
+    """
+    from .adapters.pdf_report import (
+        parse_pdf_report_bytes,
+        parse_json_report_bytes,
+        parse_security_text,
+    )
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    uploads_dir = out / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+
+    safe_name = Path(filename or "uploaded_report").name
+    ext = Path(safe_name).suffix.lower()
+    if not file_bytes:
+        raise ValueError("Uploaded file is empty.")
+
+    # Save temporary working copy for XML parsers that expect a file path
+    temp_path = uploads_dir / safe_name
+    temp_path.write_bytes(file_bytes)
+
+    observations = []
+    detected_format = ext.lstrip(".") or "unknown"
+
+    if ext == ".pdf":
+        observations = parse_pdf_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+        detected_format = "pdf"
+    elif ext == ".xml":
+        head = file_bytes[:4096].decode("utf-8", errors="ignore").lower()
+        if "<nmaprun" in head:
+            observations = parse_nmap_xml(str(temp_path))
+            detected_format = "nmap-xml"
+        elif "<report" in head or "<result>" in head or "get_reports_response" in head:
+            observations = parse_openvas_xml(str(temp_path))
+            detected_format = "openvas-xml"
+        else:
+            # Try Nmap first, then OpenVAS, then text fallback
+            observations = parse_nmap_xml(str(temp_path)) or parse_openvas_xml(str(temp_path))
+            if not observations:
+                observations = parse_security_text(
+                    file_bytes.decode("utf-8", errors="replace"),
+                    source_name="xml-report",
+                    filename=safe_name,
+                    default_asset=default_asset,
+                )
+            detected_format = "xml"
+    elif ext in (".json", ".jsonl"):
+        observations = parse_json_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+        detected_format = "json"
+    else:
+        text = file_bytes.decode("utf-8", errors="replace")
+        observations = parse_security_text(text, source_name="text-report", filename=safe_name, default_asset=default_asset)
+        detected_format = "text"
+
+    if not observations:
+        raise ValueError(f"No security observations could be extracted from '{safe_name}'.")
+
+    # Preserve raw evidence in vault and log to ledger
+    ledger = AuditLedger(out / "audit_ledger.jsonl")
+    try:
+        meta = save_raw_evidence_file(
+            file_bytes,
+            source=detected_format,
+            target=default_asset or "uploaded_report",
+            evidence_dir=out / "raw_evidence",
+        )
+        ledger.append_event(
+            "RAW_EVIDENCE_UPLOADED",
+            "analyst:web-upload",
+            {
+                "file_name": safe_name,
+                "format": detected_format,
+                "sha256": meta["sha256"],
+                "size_bytes": len(file_bytes),
+                "observations_parsed": len(observations),
+            },
+        )
+    except Exception as exc:
+        logger.warning(f"Failed to archive uploaded evidence: {exc}")
+
+    groups = correlate(observations)
+    previous_report_path = out / "latest_report.json"
+    history = compare_snapshots(
+        str(previous_report_path) if previous_report_path.exists() else None,
+        groups,
+    )
+
+    targets_seen = sorted({o.asset for o in observations if o.asset})
+    scope = {
+        "authorised_by": "Security Analyst (Uploaded Report)",
+        "purpose": f"Uploaded {detected_format.upper()} Security Report Analysis ({safe_name})",
+        "targets": targets_seen or ["uploaded-target"],
+    }
+
+    report = build_report(groups, history, scope, reports_dir=out)
+    write_report(report, out / "latest_report.json")
+    write_report(report, out / f"upload_{Path(safe_name).stem}_{report['generated_at'][:10]}.json")
+    return {
+        "report": report,
+        "detected_format": detected_format,
+        "observations_count": len(observations),
+        "findings_count": len(report.get("findings", [])),
+    }

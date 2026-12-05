@@ -6,7 +6,7 @@ import sys
 import webbrowser
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException, Request, Response, Depends
+from fastapi import FastAPI, HTTPException, Request, Response, Depends, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 import uvicorn
@@ -201,67 +201,99 @@ def anchor_ledger() -> dict[str, Any]:
 def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
     if not payload.confirmed:
         raise HTTPException(status_code=400, detail="Written authorization confirmation is required.")
-    
+    if not payload.targets:
+        raise HTTPException(status_code=400, detail="At least one target host or URL is required.")
+
+    from ..runner import run_nmap, tool_available
+    from ..adapters.nmap import parse_nmap_xml
+    from ..web_probe import probe_web_target, parse_target_components
+    from ..correlate import correlate
+    from ..history import compare_snapshots
+    from ..reporting import build_report, write_report
+
+    normalized_hosts = [parse_target_components(t)["host"] for t in payload.targets]
     scope = {
         "authorised_by": payload.authorised_by,
         "purpose": payload.purpose,
         "targets": payload.targets,
         "excluded_targets": payload.excluded_targets,
-        "asset_criticality": {t: "high" for t in payload.targets}
+        "asset_criticality": {h: "high" for h in normalized_hosts},
     }
-    
-    from ..runner import run_nmap, tool_available
-    from ..adapters.nmap import parse_nmap_xml
-    from ..models import Observation, utc_now
-    import hashlib
-    
+
     observations = []
+    excluded_set = {parse_target_components(e)["host"].lower() for e in payload.excluded_targets}
     for target in payload.targets:
-        if target in payload.excluded_targets:
+        comp = parse_target_components(target)
+        host = comp["host"]
+        if target.lower() in excluded_set or host.lower() in excluded_set:
             continue
-        scanned = False
+
         if tool_available("nmap"):
             try:
-                xml = run_nmap(target, REPORTS_DIR)
+                xml = run_nmap(host, REPORTS_DIR)
                 if xml and Path(xml).exists():
-                    parsed = parse_nmap_xml(str(xml))
-                    observations.extend(parsed)
-                    scanned = True
+                    observations.extend(parse_nmap_xml(str(xml)))
             except Exception as e:
-                logger.warning(f"Nmap scan failed for {target}: {e}")
-        
-        if not scanned:
-            raw_ev = f"Assessment authorization probe on {target}: host verified reachable, local ports inspected."
-            obs = Observation(
-                asset=target,
-                port=80,
-                service="http",
-                title=f"Host Reachable ({target})",
-                evidence=raw_ev,
-                evidence_sha256=hashlib.sha256(raw_ev.encode("utf-8")).hexdigest(),
-                source="vulnsage-probe",
-                observed_at=utc_now(),
-                tool_version="v0.2.2",
-                raw_size_bytes=len(raw_ev.encode("utf-8")),
-                cvss=5.0,
-                epss=0.04,
-                kev=False,
-                confidence_score=0.85
-            )
-            observations.append(obs)
-            
-    from ..correlate import correlate
-    from ..history import compare_snapshots
-    from ..reporting import build_report, write_report
-    
+                logger.warning(f"Nmap scan failed for {host}: {e}")
+
+        # Always perform conservative non-intrusive web/HTTP/TLS posture probe
+        try:
+            observations.extend(probe_web_target(target))
+        except Exception as e:
+            logger.warning(f"Web posture probe failed for {target}: {e}")
+
+    if not observations:
+        raise HTTPException(status_code=400, detail="All provided targets were excluded or produced no observations.")
+
     groups = correlate(observations)
     prev = REPORTS_DIR / "latest_report.json"
     history = compare_snapshots(str(prev) if prev.exists() else None, groups)
     report = build_report(groups, history, scope, reports_dir=REPORTS_DIR)
-    
+
     latest_file = REPORTS_DIR / "latest_report.json"
     write_report(report, latest_file)
-    return {"status": "success", "summary": {"findings": len(report["findings"]), "targets": payload.targets}}
+    return {
+        "status": "success",
+        "summary": {
+            "findings": len(report["findings"]),
+            "observations": len(observations),
+            "targets": payload.targets,
+        },
+    }
+
+
+@app.post("/api/upload-report")
+async def upload_security_report(
+    file: UploadFile = File(...),
+    target_asset: str = Form(""),
+) -> dict[str, Any]:
+    """Upload a PDF, Nmap XML, OpenVAS XML, JSON, or TXT security report directly from the browser."""
+    from ..importer import import_uploaded_report
+
+    filename = _safe_filename(file.filename or "report.pdf")
+    raw_bytes = await file.read()
+    if len(raw_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File exceeds 25 MB upload limit.")
+
+    try:
+        res = import_uploaded_report(
+            file_bytes=raw_bytes,
+            filename=filename,
+            output_dir=REPORTS_DIR,
+            default_asset=target_asset.strip(),
+        )
+        return {
+            "status": "success",
+            "filename": filename,
+            "detected_format": res["detected_format"],
+            "observations": res["observations_count"],
+            "total": res["findings_count"],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Report upload processing failed")
+        raise HTTPException(status_code=500, detail=f"Failed to process uploaded report: {exc}")
 
 @app.post("/api/import-reports")
 def trigger_import_reports(payload: ImportPayload) -> dict[str, Any]:

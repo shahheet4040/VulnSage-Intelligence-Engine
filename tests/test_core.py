@@ -287,6 +287,49 @@ def test_experiments_e1_through_e4_pipeline():
     e4 = results["experiments"]["E4_integrity_redteam"]
     assert e4["detection_rate_with_external_anchor"] == "100.0%"
 
+def test_uploaded_pdf_and_web_probe_parsing(tmp_path):
+    from vulnsage.adapters.pdf_report import parse_security_text, parse_json_report_bytes
+    from vulnsage.importer import import_uploaded_report
+    from vulnsage.web_probe import parse_target_components
+
+    comp = parse_target_components("https://app.example.com:8443/login")
+    assert comp["host"] == "app.example.com"
+    assert comp["port"] == "8443"
+    assert comp["scheme"] == "https"
+
+    sample_text = (
+        "Target: https://app.example.com\n"
+        "Finding 1: CVE-2021-41773 Apache Path Traversal CVSS: 9.8 CWE-22 Critical\n"
+        "Finding 2: Cross-Site Scripting (XSS) on /search High CWE-79\n"
+    )
+    obs_list = parse_security_text(sample_text, filename="pentest_report.pdf")
+    assert len(obs_list) == 2
+    assert obs_list[0].vuln_id == "CVE-2021-41773"
+    assert obs_list[0].asset == "app.example.com"
+    assert obs_list[1].cwe_id == "CWE-79"
+
+    # Also test real PDF bytes if PyMuPDF is installed
+    try:
+        import fitz
+        doc = fitz.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), sample_text)
+        pdf_bytes = doc.tobytes()
+        doc.close()
+
+        upload_out = tmp_path / "pdf_upload"
+        res = import_uploaded_report(pdf_bytes, "pentest_report.pdf", output_dir=upload_out)
+        assert res["detected_format"] == "pdf"
+        assert res["findings_count"] == 2
+        assert (upload_out / "latest_report.json").exists()
+    except ImportError:
+        pass
+
+    json_bytes = json.dumps([{"asset": "api.example.com", "title": "Broken Auth", "severity": "High", "cwe": "CWE-287"}]).encode("utf-8")
+    j_obs = parse_json_report_bytes(json_bytes, filename="api.json")
+    assert len(j_obs) == 1
+    assert j_obs[0].cwe_id == "CWE-287"
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -307,4 +350,5 @@ if __name__ == "__main__":
     test_import_scan_reports_end_to_end(t)
     test_evaluation_benchmark_metrics()
     test_experiments_e1_through_e4_pipeline()
+    test_uploaded_pdf_and_web_probe_parsing(t)
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

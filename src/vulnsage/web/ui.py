@@ -857,6 +857,37 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       font-size: 12px;
     }
 
+    /* Upload Dropzone */
+    .upload-dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px 18px;
+      text-align: center;
+      background: rgba(8, 13, 23, 0.7);
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      margin-bottom: 14px;
+    }
+
+    .upload-dropzone:hover, .upload-dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(6, 182, 212, 0.08);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.18);
+    }
+
+    .upload-dropzone-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 8px;
+    }
+
+    .upload-dropzone-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
     /* Toast Notification System */
     #toast-container {
       position: fixed;
@@ -1182,9 +1213,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           <div class="glass-card">
             <h3 class="card-title">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-              Active Assessment Studio
+              Direct App / Website / Host Assessment
             </h3>
-            <p class="card-subtitle">Conservative, authorized scanning with written permission gate</p>
+            <p class="card-subtitle">Runs Nmap discovery (if installed) + passive HTTP/HTTPS security headers &amp; TLS posture inspection</p>
 
             <div class="form-group">
               <label class="form-label">Authorized By</label>
@@ -1192,11 +1223,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             </div>
             <div class="form-group">
               <label class="form-label">Assessment Purpose</label>
-              <input type="text" id="scan-purpose" class="form-input" value="Local vulnerability assessment lab">
+              <input type="text" id="scan-purpose" class="form-input" value="Authorized web app & host posture check">
             </div>
             <div class="form-group">
-              <label class="form-label">Target Hosts / IP Range</label>
-              <input type="text" id="scan-targets" class="form-input" value="127.0.0.1, localhost">
+              <label class="form-label">Target Website URL / App / IP</label>
+              <input type="text" id="scan-targets" class="form-input" value="http://127.0.0.1:8000" placeholder="e.g. https://your-app.com, 127.0.0.1">
             </div>
             <div class="form-group">
               <label class="form-label">Excluded Hosts</label>
@@ -1212,38 +1243,62 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
               🚀 Launch Conservative Assessment
             </button>
             <div id="scan-feedback" style="margin-top: 14px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
+            <div style="margin-top: 14px; padding: 10px 12px; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: var(--radius-sm); font-size: 11.5px; color: var(--text-muted); line-height: 1.5;">
+              💡 <strong>Note for Web Apps:</strong> Direct mode checks live HTTP headers (CSP, HSTS, X-Frame-Options), TLS certificates, and Nmap ports safely without fuzzing. For deep DAST (SQLi/XSS), scan with <strong>OWASP ZAP / Burp / OpenVAS</strong> and upload the PDF/XML report on the right.
+            </div>
           </div>
 
-          <!-- Right: Multi-Scanner Importer -->
+          <!-- Right: Upload PDF / Scanner Reports -->
           <div class="glass-card">
             <h3 class="card-title">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Multi-Scanner Report Ingestion
+              Upload PDF or Scanner Report
             </h3>
-            <p class="card-subtitle">Ingest XML exports from Nmap and OpenVAS to correlate findings</p>
+            <p class="card-subtitle">Upload a security PDF, Nmap XML, OpenVAS XML, ZAP/Nuclei JSON, or TXT report from your computer</p>
 
-            <div class="form-group">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                <label class="form-label" style="margin: 0;">Nmap XML Export Path</label>
-                <button class="btn btn-outline btn-sm" onclick="setNmapSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample Nmap</button>
-              </div>
-              <input type="text" id="import-nmap" class="form-input" placeholder="e.g. examples/sample_nmap.xml">
+            <div class="upload-dropzone" id="upload-dropzone" onclick="document.getElementById('report-file-input').click()">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="margin: 0 auto;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <div class="upload-dropzone-title" id="upload-file-label">Click to browse or drag &amp; drop a report file</div>
+              <div class="upload-dropzone-sub">Supports <code>.pdf</code>, <code>.xml</code> (Nmap / OpenVAS), <code>.json</code> / <code>.jsonl</code> (ZAP / Nuclei), <code>.txt</code></div>
+              <input type="file" id="report-file-input" accept=".pdf,.xml,.json,.jsonl,.txt" style="display: none;" onchange="onUploadFileSelected(this)">
             </div>
 
             <div class="form-group">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                <label class="form-label" style="margin: 0;">OpenVAS XML Report Path</label>
-                <button class="btn btn-outline btn-sm" onclick="setOpenvasSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample OpenVAS</button>
-              </div>
-              <input type="text" id="import-openvas" class="form-input" placeholder="e.g. examples/sample_openvas.xml">
+              <label class="form-label">Target App / Host Name (Optional)</label>
+              <input type="text" id="upload-target-asset" class="form-input" placeholder="e.g. myapp.example.com (auto-detected from PDF if blank)">
             </div>
 
-            <div style="margin-top: 28px;">
-              <button class="btn btn-primary" onclick="runReportImport()" id="btn-import-run" style="width: 100%;">
-                🔄 Ingest & Cross-Correlate Scanners
+            <button class="btn btn-primary" onclick="uploadReportFile()" id="btn-upload-report" style="width: 100%; margin-bottom: 14px;">
+              📤 Upload, Parse &amp; Correlate Report
+            </button>
+            <div id="upload-feedback" style="margin-bottom: 16px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 8px;">
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px;">
+                Or Cross-Correlate Local Server XML Paths
+              </div>
+
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <label class="form-label" style="margin: 0;">Nmap XML Export Path</label>
+                  <button class="btn btn-outline btn-sm" onclick="setNmapSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample Nmap</button>
+                </div>
+                <input type="text" id="import-nmap" class="form-input" placeholder="e.g. examples/sample_nmap.xml">
+              </div>
+
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <label class="form-label" style="margin: 0;">OpenVAS XML Report Path</label>
+                  <button class="btn btn-outline btn-sm" onclick="setOpenvasSample()" style="padding: 2px 8px; font-size: 11px;">Load Sample OpenVAS</button>
+                </div>
+                <input type="text" id="import-openvas" class="form-input" placeholder="e.g. examples/sample_openvas.xml">
+              </div>
+
+              <button class="btn btn-outline" onclick="runReportImport()" id="btn-import-run" style="width: 100%;">
+                🔄 Ingest &amp; Cross-Correlate Local XMLs
               </button>
+              <div id="import-feedback" style="margin-top: 10px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
             </div>
-            <div id="import-feedback" style="margin-top: 14px; font-size: 12px; font-family: 'JetBrains Mono', monospace; display: none;"></div>
           </div>
         </div>
       </section>
@@ -1774,6 +1829,84 @@ async function launchAssessment() {
   }
 }
 
+let selectedUploadFile = null;
+
+function onUploadFileSelected(input) {
+  if (input.files && input.files.length > 0) {
+    selectedUploadFile = input.files[0];
+    document.getElementById('upload-file-label').textContent = `Selected: ${selectedUploadFile.name} (${Math.round(selectedUploadFile.size / 1024)} KB)`;
+  }
+}
+
+function initUploadDropzone() {
+  const dz = document.getElementById('upload-dropzone');
+  if (!dz) return;
+  dz.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dz.classList.add('dragover');
+  });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      selectedUploadFile = e.dataTransfer.files[0];
+      document.getElementById('upload-file-label').textContent = `Selected: ${selectedUploadFile.name} (${Math.round(selectedUploadFile.size / 1024)} KB)`;
+    }
+  });
+}
+
+async function uploadReportFile() {
+  const fileInput = document.getElementById('report-file-input');
+  const file = selectedUploadFile || (fileInput.files && fileInput.files[0]);
+  if (!file) {
+    showToast('Please choose or drop a PDF, XML, JSON, or TXT report first.', 'error');
+    return;
+  }
+
+  const targetAsset = document.getElementById('upload-target-asset').value.trim();
+  const btn = document.getElementById('btn-upload-report');
+  const fb = document.getElementById('upload-feedback');
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Parsing & Correlating Upload...';
+  fb.style.display = 'block';
+  fb.style.color = 'var(--accent)';
+  fb.textContent = `Uploading ${file.name}, extracting findings, and enriching threat intel...`;
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('target_asset', targetAsset);
+
+  try {
+    const res = await fetch('/api/upload-report', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': getCsrfToken() },
+      body: formData
+    });
+    const result = await res.json();
+    if (res.ok) {
+      fb.style.color = '#34d399';
+      fb.textContent = `Success (${result.detected_format}): ${result.observations} observations -> ${result.total} prioritized findings!`;
+      showToast(`Uploaded ${result.filename}: ${result.total} findings loaded!`, 'success');
+      await initReports();
+      loadReport('latest_report.json');
+      switchTab('dashboard');
+    } else {
+      fb.style.color = '#f43f5e';
+      fb.textContent = 'Upload failed: ' + (result.detail || 'Unknown error');
+      showToast('Upload error: ' + (result.detail || 'Unknown error'), 'error');
+    }
+  } catch (e) {
+    fb.style.color = '#f43f5e';
+    fb.textContent = 'Network error: ' + e;
+    showToast('Upload failed: ' + e, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📤 Upload, Parse & Correlate Report';
+  }
+}
+
 function setNmapSample() {
   document.getElementById('import-nmap').value = 'examples/sample_nmap.xml';
 }
@@ -2024,6 +2157,7 @@ async function loadDiagnostics() {
 // Initial Bootstrap
 window.addEventListener('DOMContentLoaded', () => {
   initReports();
+  initUploadDropzone();
 });
 </script>
 
