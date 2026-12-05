@@ -19,6 +19,7 @@ from ..review import record_review, load_reviews, apply_reviews_to_report
 from ..integrity import AuditLedger
 from ..vex import export_openvex, export_csaf_vex, export_defectdojo_findings
 from ..sensitivity import run_weight_sensitivity_test, benchmark_prioritisation_strategies
+from ..storage import WorkspaceStore
 
 logger = logging.getLogger("vulnsage.web")
 
@@ -73,16 +74,23 @@ def _safe_filename(name: str) -> str:
         raise HTTPException(status_code=400, detail="Invalid filename parameter")
     return cleaned
 
+class WorkspacePayload(BaseModel):
+    name: str
+    target_url: str = ""
+    criticality: str = "medium"
+
 class ScopePayload(BaseModel):
     authorised_by: str
     purpose: str
     targets: list[str]
     excluded_targets: list[str] = []
     confirmed: bool = True
+    workspace_id: str = "default"
 
 class ImportPayload(BaseModel):
     nmap_path: str | None = None
     openvas_path: str | None = None
+    workspace_id: str = "default"
 
 class ReviewPayload(BaseModel):
     group_id: str
@@ -93,6 +101,56 @@ class ReviewPayload(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return DASHBOARD_HTML
+
+@app.get("/api/workspaces")
+def list_workspaces() -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    # Seed default workspace snapshot from existing latest_report.json if SQLite is fresh
+    if store.get_latest_report("default") is None:
+        latest_file = REPORTS_DIR / "latest_report.json"
+        if latest_file.exists():
+            try:
+                seed_data = _hydrate_intelligence_layers(json.loads(latest_file.read_text(encoding="utf-8", errors="replace")))
+                store.save_snapshot("default", "latest_report.json", seed_data)
+            except Exception:
+                pass
+    return {"workspaces": store.list_workspaces()}
+
+@app.post("/api/workspaces")
+def create_workspace(payload: WorkspacePayload) -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    try:
+        ws = store.create_workspace(payload.name, target_url=payload.target_url, criticality=payload.criticality)
+        return {"status": "success", "workspace": ws}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+@app.get("/api/workspaces/{workspace_id}/latest")
+def get_workspace_latest(workspace_id: str) -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    ws = store.ensure_workspace(workspace_id)
+    report = store.get_latest_report(ws["id"])
+    if report is None and ws["id"] == "default":
+        latest_file = REPORTS_DIR / "latest_report.json"
+        if latest_file.exists():
+            report = json.loads(latest_file.read_text(encoding="utf-8", errors="replace"))
+    if report is None:
+        return {
+            "product": "VulnSage",
+            "workspace_id": ws["id"],
+            "workspace_name": ws["name"],
+            "empty": True,
+            "summary": {"findings": 0, "new": 0, "persistent": 0, "resolved": 0, "attack_chains": 0},
+            "attack_paths": [],
+            "remediation_certificate": {"before_count": 0, "after_count": 0, "resolved_count": 0, "risk_reduction_pct": 0.0, "certificate_id": "NO-SCANS-YET"},
+            "findings": [],
+        }
+    return _hydrate_intelligence_layers(report)
+
+@app.get("/api/workspaces/{workspace_id}/history")
+def get_workspace_history(workspace_id: str) -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    return {"workspace_id": workspace_id, "snapshots": store.list_history(workspace_id)}
 
 @app.get("/api/reports")
 def list_reports() -> dict[str, list[str]]:
@@ -264,13 +322,15 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
     from ..history import compare_snapshots
     from ..reporting import build_report, write_report
 
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    ws_meta = store.ensure_workspace(payload.workspace_id or "default")
     normalized_hosts = [parse_target_components(t)["host"] for t in payload.targets]
     scope = {
         "authorised_by": payload.authorised_by,
         "purpose": payload.purpose,
         "targets": payload.targets,
         "excluded_targets": payload.excluded_targets,
-        "asset_criticality": {h: "high" for h in normalized_hosts},
+        "asset_criticality": {h: ws_meta.get("criticality", "high") for h in normalized_hosts},
     }
 
     observations = []
@@ -299,14 +359,24 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="All provided targets were excluded or produced no observations.")
 
     groups = correlate(observations)
-    prev = REPORTS_DIR / "latest_report.json"
-    history = compare_snapshots(str(prev) if prev.exists() else None, groups)
+    prev_ws_report = store.get_latest_report(ws_meta["id"])
+    prev_file = REPORTS_DIR / "latest_report.json" if ws_meta["id"] == "default" else None
+    history = compare_snapshots(
+        str(prev_file) if (prev_file and prev_file.exists()) else None,
+        groups,
+        previous_data=prev_ws_report,
+    )
     report = build_report(groups, history, scope, reports_dir=REPORTS_DIR)
+    report["workspace_id"] = ws_meta["id"]
+    report["workspace_name"] = ws_meta["name"]
 
-    latest_file = REPORTS_DIR / "latest_report.json"
-    write_report(report, latest_file)
+    target_filename = "latest_report.json" if ws_meta["id"] == "default" else f"ws_{ws_meta['id']}_latest.json"
+    write_report(report, REPORTS_DIR / target_filename)
+    store.save_snapshot(ws_meta["id"], target_filename, report)
     return {
         "status": "success",
+        "workspace_id": ws_meta["id"],
+        "report_filename": target_filename,
         "summary": {
             "findings": len(report["findings"]),
             "observations": len(observations),
@@ -319,6 +389,7 @@ def trigger_assessment(payload: ScopePayload) -> dict[str, Any]:
 async def upload_security_report(
     file: UploadFile = File(...),
     target_asset: str = Form(""),
+    workspace_id: str = Form("default"),
 ) -> dict[str, Any]:
     """Upload a PDF, Nmap XML, OpenVAS XML, JSON, or TXT security report directly from the browser."""
     from ..importer import import_uploaded_report
@@ -334,9 +405,12 @@ async def upload_security_report(
             filename=filename,
             output_dir=REPORTS_DIR,
             default_asset=target_asset.strip(),
+            workspace_id=workspace_id.strip() or "default",
         )
         return {
             "status": "success",
+            "workspace_id": res["workspace_id"],
+            "report_filename": res["report_filename"],
             "filename": filename,
             "detected_format": res["detected_format"],
             "observations": res["observations_count"],
@@ -357,8 +431,13 @@ def trigger_import_reports(payload: ImportPayload) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Provide at least one of nmap_path or openvas_path.")
     
     try:
-        rep = import_scan_reports(nmap_path=nmap_p, openvas_path=openvas_p, output_dir=REPORTS_DIR)
-        return {"status": "success", "findings": rep.get("findings", []), "total": len(rep.get("findings", []))}
+        rep = import_scan_reports(
+            nmap_path=nmap_p,
+            openvas_path=openvas_p,
+            output_dir=REPORTS_DIR,
+            workspace_id=payload.workspace_id or "default",
+        )
+        return {"status": "success", "workspace_id": rep.get("workspace_id", "default"), "findings": rep.get("findings", []), "total": len(rep.get("findings", []))}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to import reports: {exc}")
 

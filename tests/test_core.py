@@ -391,6 +391,55 @@ def test_attack_paths_copilot_and_remediation_diff(tmp_path):
     assert fixed_stmts[0]["status"] == "fixed"
 
 
+def test_sqlite_multi_app_workspaces(tmp_path):
+    from vulnsage.storage import WorkspaceStore
+    from vulnsage.importer import import_uploaded_report
+
+    ws_dir = tmp_path / "ws_test"
+    store = WorkspaceStore(ws_dir / "vulnsage.db")
+    ws_list = store.list_workspaces()
+    assert any(w["id"] == "default" for w in ws_list)
+
+    app_a = store.create_workspace("Payments API", target_url="https://pay.example.com", criticality="critical")
+    app_b = store.create_workspace("Marketing Site", target_url="https://www.example.com", criticality="low")
+    assert app_a["id"] == "payments-api"
+    assert app_b["id"] == "marketing-site"
+
+    # Upload scan 1 for App A
+    res_a1 = import_uploaded_report(
+        json.dumps([
+            {"asset": "pay.example.com", "title": "Auth Bypass", "cve": "CVE-2021-41773", "severity": "Critical"},
+            {"asset": "pay.example.com", "title": "Missing HSTS", "severity": "Medium"},
+        ]).encode("utf-8"),
+        "pay_scan1.json",
+        output_dir=ws_dir,
+        workspace_id=app_a["id"],
+    )
+    assert res_a1["findings_count"] == 2
+
+    # Upload scan for App B (must NOT resolve App A's findings!)
+    res_b1 = import_uploaded_report(
+        json.dumps([{"asset": "www.example.com", "title": "Missing CSP", "severity": "Low"}]).encode("utf-8"),
+        "mkt_scan1.json",
+        output_dir=ws_dir,
+        workspace_id=app_b["id"],
+    )
+    assert res_b1["report"]["summary"]["resolved"] == 0
+
+    # Upload scan 2 for App A with CVE-2021-41773 fixed -> must show 1 resolved in App A only
+    res_a2 = import_uploaded_report(
+        json.dumps([{"asset": "pay.example.com", "title": "Missing HSTS", "severity": "Medium"}]).encode("utf-8"),
+        "pay_scan2.json",
+        output_dir=ws_dir,
+        workspace_id=app_a["id"],
+    )
+    assert res_a2["report"]["summary"]["resolved"] == 1
+    assert "CVE-2021-41773" in res_a2["report"]["remediation_certificate"]["resolved_cves"]
+
+    hist_a = store.list_history(app_a["id"])
+    assert len(hist_a) == 2
+
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -413,4 +462,5 @@ if __name__ == "__main__":
     test_experiments_e1_through_e4_pipeline()
     test_uploaded_pdf_and_web_probe_parsing(t)
     test_attack_paths_copilot_and_remediation_diff(t)
+    test_sqlite_multi_app_workspaces(t)
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

@@ -1070,6 +1070,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       </div>
 
       <div class="header-controls">
+        <select id="workspace-select" class="form-input" style="width: auto; padding: 6px 12px; font-size: 12px; border-color: rgba(6,182,212,0.45);" onchange="onWorkspaceChanged()" title="Switch App Workspace">
+          <option value="default">App: Default Workspace</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="openNewWorkspaceModal()" title="Create New App Workspace">+ New App</button>
         <select id="report-select" class="form-input" style="width: auto; padding: 6px 12px; font-size: 12px;" onchange="onReportChanged()">
           <option value="latest_report.json">latest_report.json</option>
         </select>
@@ -1477,11 +1481,137 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   </main>
 </div>
 
+<!-- New App Workspace Modal -->
+<div id="new-workspace-modal" style="display:none; position:fixed; inset:0; background:rgba(3,7,15,0.78); backdrop-filter:blur(8px); z-index:999; align-items:center; justify-content:center;">
+  <div class="glass-card" style="width:440px; max-width:92vw; border-color:var(--accent);">
+    <h3 class="card-title">Create New App Workspace</h3>
+    <p class="card-subtitle">Isolate scans, attack chains, and remediation history per application</p>
+    <div class="form-group">
+      <label class="form-label">App / Project Name</label>
+      <input type="text" id="new-ws-name" class="form-input" placeholder="e.g. Ecommerce Web App">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Primary URL / Host (Optional)</label>
+      <input type="text" id="new-ws-url" class="form-input" placeholder="e.g. https://shop.example.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Asset Criticality</label>
+      <select id="new-ws-crit" class="form-select">
+        <option value="critical">Critical (Production / Customer Data)</option>
+        <option value="high" selected>High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn btn-outline btn-sm" onclick="closeNewWorkspaceModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="createNewWorkspace()">Create Workspace</button>
+    </div>
+  </div>
+</div>
+
 <!-- Toast Container -->
 <div id="toast-container"></div>
 
 <script>
 let currentReportData = null;
+let currentWorkspaceId = 'default';
+
+async function initWorkspaces() {
+  try {
+    const res = await fetch('/api/workspaces');
+    const data = await res.json();
+    const sel = document.getElementById('workspace-select');
+    if (!sel) return;
+    const prevVal = currentWorkspaceId || sel.value || 'default';
+    sel.innerHTML = '';
+    (data.workspaces || []).forEach(ws => {
+      const opt = document.createElement('option');
+      opt.value = ws.id;
+      const countTxt = ws.latest_findings != null ? ` (${ws.latest_findings})` : '';
+      opt.textContent = `App: ${ws.name}${countTxt}`;
+      sel.appendChild(opt);
+    });
+    sel.value = [...sel.options].some(o => o.value === prevVal) ? prevVal : 'default';
+    currentWorkspaceId = sel.value;
+  } catch (e) {
+    console.error('Failed to load workspaces', e);
+  }
+}
+
+async function onWorkspaceChanged() {
+  const sel = document.getElementById('workspace-select');
+  currentWorkspaceId = sel.value || 'default';
+  await loadWorkspaceLatest(currentWorkspaceId);
+}
+
+async function loadWorkspaceLatest(workspaceId) {
+  try {
+    const res = await fetch('/api/workspaces/' + encodeURIComponent(workspaceId) + '/latest');
+    currentReportData = await res.json();
+    const targetFile = workspaceId === 'default' ? 'latest_report.json' : `ws_${workspaceId}_latest.json`;
+    const rSel = document.getElementById('report-select');
+    if (rSel && [...rSel.options].some(o => o.value === targetFile)) {
+      rSel.value = targetFile;
+    }
+    renderDashboard();
+    renderFindingsList();
+    if (currentReportData.empty) {
+      document.getElementById('hero-posture-title').textContent = `Workspace Ready: ${currentReportData.workspace_name || workspaceId}`;
+      document.getElementById('hero-posture-desc').textContent = 'No scans recorded in this app workspace yet. Go to Assessment & Importer to scan a URL or upload a PDF/XML report.';
+    }
+  } catch (e) {
+    showToast('Failed to load workspace: ' + e, 'error');
+  }
+}
+
+function openNewWorkspaceModal() {
+  const m = document.getElementById('new-workspace-modal');
+  if (m) m.style.display = 'flex';
+}
+
+function closeNewWorkspaceModal() {
+  const m = document.getElementById('new-workspace-modal');
+  if (m) m.style.display = 'none';
+}
+
+async function createNewWorkspace() {
+  const name = document.getElementById('new-ws-name').value.trim();
+  const targetUrl = document.getElementById('new-ws-url').value.trim();
+  const criticality = document.getElementById('new-ws-crit').value;
+  if (!name) {
+    showToast('Enter an application name.', 'error');
+    return;
+  }
+  try {
+    const res = await fetch('/api/workspaces', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken()
+      },
+      body: JSON.stringify({ name: name, target_url: targetUrl, criticality: criticality })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeNewWorkspaceModal();
+      document.getElementById('new-ws-name').value = '';
+      currentWorkspaceId = data.workspace.id;
+      if (targetUrl) {
+        document.getElementById('scan-targets').value = targetUrl;
+        document.getElementById('upload-target-asset').value = targetUrl;
+      }
+      await initWorkspaces();
+      document.getElementById('workspace-select').value = currentWorkspaceId;
+      await loadWorkspaceLatest(currentWorkspaceId);
+      showToast(`Created app workspace: ${data.workspace.name}`, 'success');
+    } else {
+      showToast(data.detail || 'Failed to create workspace', 'error');
+    }
+  } catch (e) {
+    showToast('Error creating workspace: ' + e, 'error');
+  }
+}
 
 // CSRF Utility Helper
 function getCsrfToken() {
@@ -2117,7 +2247,8 @@ async function launchAssessment() {
         purpose: purpose,
         targets: targets,
         excluded_targets: excluded,
-        confirmed: true
+        confirmed: true,
+        workspace_id: currentWorkspaceId
       })
     });
     const result = await res.json();
@@ -2125,8 +2256,9 @@ async function launchAssessment() {
       fb.style.color = '#34d399';
       fb.textContent = `Assessment complete: ${result.summary.findings} findings discovered and correlated!`;
       showToast('Assessment complete!', 'success');
+      await initWorkspaces();
       await initReports();
-      loadReport('latest_report.json');
+      loadReport(result.report_filename || 'latest_report.json');
       switchTab('dashboard');
     } else {
       fb.style.color = '#f43f5e';
@@ -2189,6 +2321,7 @@ async function uploadReportFile() {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('target_asset', targetAsset);
+  formData.append('workspace_id', currentWorkspaceId);
 
   try {
     const res = await fetch('/api/upload-report', {
@@ -2201,8 +2334,9 @@ async function uploadReportFile() {
       fb.style.color = '#34d399';
       fb.textContent = `Success (${result.detected_format}): ${result.observations} observations -> ${result.total} prioritized findings!`;
       showToast(`Uploaded ${result.filename}: ${result.total} findings loaded!`, 'success');
+      await initWorkspaces();
       await initReports();
-      loadReport('latest_report.json');
+      loadReport(result.report_filename || 'latest_report.json');
       switchTab('dashboard');
     } else {
       fb.style.color = '#f43f5e';
@@ -2251,15 +2385,17 @@ async function runReportImport() {
         'Content-Type': 'application/json',
         'X-CSRF-Token': getCsrfToken()
       },
-      body: JSON.stringify({ nmap_path: nmapP, openvas_path: openvasP })
+      body: JSON.stringify({ nmap_path: nmapP, openvas_path: openvasP, workspace_id: currentWorkspaceId })
     });
     const result = await res.json();
     if (res.ok) {
       fb.style.color = '#34d399';
       fb.textContent = `Successfully correlated ${result.total} findings across scanners!`;
       showToast('Import & correlation successful!', 'success');
+      await initWorkspaces();
       await initReports();
-      loadReport('latest_report.json');
+      const targetFile = currentWorkspaceId === 'default' ? 'latest_report.json' : `ws_${currentWorkspaceId}_latest.json`;
+      loadReport(targetFile);
       switchTab('dashboard');
     } else {
       fb.style.color = '#f43f5e';
@@ -2468,6 +2604,7 @@ async function loadDiagnostics() {
 
 // Initial Bootstrap
 window.addEventListener('DOMContentLoaded', () => {
+  initWorkspaces();
   initReports();
   initUploadDropzone();
 });

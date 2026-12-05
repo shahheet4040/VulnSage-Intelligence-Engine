@@ -7,6 +7,7 @@ from .correlate import correlate
 from .history import compare_snapshots
 from .reporting import build_report, write_report
 from .integrity import save_raw_evidence_file, AuditLedger
+from .storage import WorkspaceStore
 
 logger = logging.getLogger("vulnsage.importer")
 
@@ -14,7 +15,8 @@ def import_scan_reports(
     nmap_path: str | Path | None = None,
     openvas_path: str | Path | None = None,
     output_dir: str | Path = "reports",
-    scope: dict[str, Any] | None = None
+    scope: dict[str, Any] | None = None,
+    workspace_id: str = "default",
 ) -> dict[str, Any]:
     """
     End-to-End Analyst Workflow:
@@ -85,11 +87,15 @@ def import_scan_reports(
     # 3. Correlate across heterogeneous scanner outputs
     groups = correlate(observations)
 
-    # 4. Compare with previous assessment baseline
-    previous_report_path = out / "latest_report.json"
+    # 4. Compare with previous assessment baseline for this workspace
+    store = WorkspaceStore(out / "vulnsage.db")
+    ws_meta = store.ensure_workspace(workspace_id or "default")
+    prev_ws_report = store.get_latest_report(ws_meta["id"])
+    previous_report_path = out / "latest_report.json" if ws_meta["id"] == "default" else None
     history = compare_snapshots(
-        str(previous_report_path) if previous_report_path.exists() else None,
-        groups
+        str(previous_report_path) if (previous_report_path and previous_report_path.exists()) else None,
+        groups,
+        previous_data=prev_ws_report,
     )
 
     # 5. Build full assessment report
@@ -97,14 +103,19 @@ def import_scan_reports(
         scope = {
             "authorised_by": "Security Analyst (Imported Scan Workflow)",
             "purpose": f"Multi-Scanner Cross-Correlation ({', '.join(imported_sources)})",
-            "targets": sorted(targets_seen)
+            "targets": sorted(targets_seen),
+            "asset_criticality": {t: ws_meta.get("criticality", "medium") for t in targets_seen},
         }
 
     report = build_report(groups, history, scope, reports_dir=out)
+    report["workspace_id"] = ws_meta["id"]
+    report["workspace_name"] = ws_meta["name"]
 
-    # 6. Save reports
-    write_report(report, out / "latest_report.json")
+    # 6. Save reports & persist workspace snapshot
+    target_filename = "latest_report.json" if ws_meta["id"] == "default" else f"ws_{ws_meta['id']}_latest.json"
+    write_report(report, out / target_filename)
     write_report(report, out / f"import_assessment_{report['generated_at'][:10]}.json")
+    store.save_snapshot(ws_meta["id"], target_filename, report)
 
     return report
 
@@ -114,6 +125,7 @@ def import_uploaded_report(
     filename: str,
     output_dir: str | Path = "reports",
     default_asset: str = "",
+    workspace_id: str = "default",
 ) -> dict[str, Any]:
     """
     Ingest an uploaded report file (PDF, Nmap XML, OpenVAS XML, JSON/JSONL, or TXT)
@@ -200,10 +212,14 @@ def import_uploaded_report(
         logger.warning(f"Failed to archive uploaded evidence: {exc}")
 
     groups = correlate(observations)
-    previous_report_path = out / "latest_report.json"
+    store = WorkspaceStore(out / "vulnsage.db")
+    ws_meta = store.ensure_workspace(workspace_id or "default")
+    prev_ws_report = store.get_latest_report(ws_meta["id"])
+    previous_report_path = out / "latest_report.json" if ws_meta["id"] == "default" else None
     history = compare_snapshots(
-        str(previous_report_path) if previous_report_path.exists() else None,
+        str(previous_report_path) if (previous_report_path and previous_report_path.exists()) else None,
         groups,
+        previous_data=prev_ws_report,
     )
 
     targets_seen = sorted({o.asset for o in observations if o.asset})
@@ -211,13 +227,20 @@ def import_uploaded_report(
         "authorised_by": "Security Analyst (Uploaded Report)",
         "purpose": f"Uploaded {detected_format.upper()} Security Report Analysis ({safe_name})",
         "targets": targets_seen or ["uploaded-target"],
+        "asset_criticality": {t: ws_meta.get("criticality", "medium") for t in (targets_seen or ["uploaded-target"])},
     }
 
     report = build_report(groups, history, scope, reports_dir=out)
-    write_report(report, out / "latest_report.json")
+    report["workspace_id"] = ws_meta["id"]
+    report["workspace_name"] = ws_meta["name"]
+    target_filename = "latest_report.json" if ws_meta["id"] == "default" else f"ws_{ws_meta['id']}_latest.json"
+    write_report(report, out / target_filename)
     write_report(report, out / f"upload_{Path(safe_name).stem}_{report['generated_at'][:10]}.json")
+    store.save_snapshot(ws_meta["id"], target_filename, report)
     return {
         "report": report,
+        "workspace_id": ws_meta["id"],
+        "report_filename": target_filename,
         "detected_format": detected_format,
         "observations_count": len(observations),
         "findings_count": len(report.get("findings", [])),

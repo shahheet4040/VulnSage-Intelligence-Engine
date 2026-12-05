@@ -6,7 +6,11 @@ from typing import Any
 
 logger = logging.getLogger("vulnsage.history")
 
-def compare_snapshots(previous_path: str | None, current_groups: list[dict[str, Any]]) -> dict[str, Any]:
+def compare_snapshots(
+    previous_path: str | None,
+    current_groups: list[dict[str, Any]],
+    previous_data: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """
     Phase 3 Assessment Intelligence:
     - Multi-scan comparison
@@ -20,19 +24,13 @@ def compare_snapshots(previous_path: str | None, current_groups: list[dict[str, 
     previous_map = {}
     previous_risk_sum = 0.0
 
-    if previous_path:
+    loaded_prev = previous_data
+    if loaded_prev is None and previous_path:
         p = Path(previous_path)
         if p.exists():
             try:
                 raw_text = p.read_text(encoding="utf-8", errors="replace")
-                previous_data = json.loads(raw_text)
-                items = previous_data.get("findings") or previous_data.get("groups") or []
-                for item in items:
-                    if isinstance(item, dict) and "group_id" in item:
-                        gid = item["group_id"]
-                        previous_map[gid] = item
-                        r_score = item.get("risk", {}).get("score", 0.0)
-                        previous_risk_sum += r_score
+                loaded_prev = json.loads(raw_text)
             except (json.JSONDecodeError, OSError) as exc:
                 timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
                 backup_path = p.with_suffix(f".corrupt_{timestamp}.json")
@@ -44,6 +42,15 @@ def compare_snapshots(previous_path: str | None, current_groups: list[dict[str, 
                     )
                 except OSError:
                     pass
+
+    if isinstance(loaded_prev, dict):
+        items = loaded_prev.get("findings") or loaded_prev.get("groups") or []
+        for item in items:
+            if isinstance(item, dict) and "group_id" in item:
+                gid = item["group_id"]
+                previous_map[gid] = item
+                r_score = item.get("risk", {}).get("score", 0.0)
+                previous_risk_sum += r_score
 
     previous_ids = set(previous_map.keys())
 
