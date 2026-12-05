@@ -9,6 +9,7 @@ from .threat_intel import ThreatIntelEngine
 from .attack_paths import build_attack_paths
 from .copilot import build_verification_copilot
 from .remediation_diff import build_remediation_certificate
+from .adaptive_vapt import map_finding_to_mitre, synthesize_ai_vapt_brief
 
 def build_executive_summary(findings: list[dict[str, Any]], history: dict[str, Any], scope: dict[str, Any]) -> dict[str, Any]:
     """Phase 4 Executive Summary for C-suite and security leadership."""
@@ -244,9 +245,12 @@ def build_report(
 
     report = apply_reviews_to_report(report, reports_dir=reports_dir)
 
-    # Attach Conflict Resolution Copilot playbooks after review state is applied
+    # Attach Conflict Resolution Copilot & MITRE ATT&CK mapping after review state is applied
     for f in report.get("findings", []):
         f["verification_copilot"] = build_verification_copilot(f)
+        f["mitre_attack"] = map_finding_to_mitre(f)
+
+    report["ai_vapt_brief"] = synthesize_ai_vapt_brief(report)
 
     # Build Before vs. After Risk Reduction Certificate tied to AuditLedger
     try:

@@ -12,6 +12,8 @@ from .reporting import build_report, write_report
 from .runner import run_nmap, tool_available
 from .storage import WorkspaceStore
 from .threat_intel import ThreatIntelEngine
+from .adaptive_vapt import run_adaptive_followups
+from .siem_soar import dispatch_soar_webhook
 from .vex import export_openvex
 from .web_probe import (
     parse_target_components,
@@ -74,6 +76,22 @@ def get_agent_registry() -> list[dict[str, Any]]:
             "role": "Enforces release-blocking rules, marks patched CVEs as fixed in OpenVEX, and emits Before/After Risk Reduction Certificates.",
         },
         {
+            "id": "red-adaptive-agent",
+            "team": "RED",
+            "name": "Adaptive Behavioral VAPT Sequencer",
+            "tools": ["HTTP/API Exposure Audit", "Cookie Security Check", "MITRE ATT&CK Mapper"],
+            "status": "ACTIVE (Adaptive Behavioral Mode)",
+            "role": "Dynamically adapts next checks from initial scan state (.env, .git/HEAD, OpenAPI, Actuator, Cookie flags) without static-only playbooks.",
+        },
+        {
+            "id": "blue-siem-soar-agent",
+            "team": "BLUE",
+            "name": "SIEM & SOAR Integration Agent",
+            "tools": ["Elastic ECS", "ArcSight CEF", "Splunk/Wazuh", "Slack/Teams Webhook"],
+            "status": "ACTIVE",
+            "role": "Streams correlated findings, MITRE ATT&CK techniques, and attack chains into SIEM/SOAR platforms automatically.",
+        },
+        {
             "id": "blue-custody-agent",
             "team": "BLUE",
             "name": "Cryptographic Chain-of-Custody Agent",
@@ -93,6 +111,7 @@ def run_agent_pipeline(
     max_score: float = 85.0,
     fail_on_kev: bool = False,
     sync_intel: bool = False,
+    webhook_url: str = "",
 ) -> dict[str, Any]:
     """
     Execute the end-to-end Red -> Blue Agent Orchestration Pipeline for a target or workspace.
@@ -139,7 +158,20 @@ def run_agent_pipeline(
         "team": "RED",
         "status": "completed",
         "duration_ms": round((time.perf_counter() - t1) * 1000, 1),
-        "detail": f"Collected {len(observations)} raw observations for {target}",
+        "detail": f"Collected {len(observations)} initial observations for {target}",
+    })
+
+    # Agent 2b (RED - Adaptive Behavioral VAPT Sequencer)
+    t_adp = time.perf_counter()
+    adaptive_obs, adaptive_decisions = run_adaptive_followups(target, observations)
+    observations.extend(adaptive_obs)
+    adp_summary = adaptive_decisions[0]["adapted_action"] if adaptive_decisions else "Adaptive check complete"
+    trace.append({
+        "agent": "red-adaptive-agent",
+        "team": "RED",
+        "status": "adapted",
+        "duration_ms": round((time.perf_counter() - t_adp) * 1000, 1),
+        "detail": f"{adp_summary} (+{len(adaptive_obs)} adaptive findings)",
     })
 
     # Agent 3 (BLUE - Zero-Masking Correlation + Attack Paths + Intel/SSVC + Copilot)
@@ -178,6 +210,24 @@ def run_agent_pipeline(
         "duration_ms": round((time.perf_counter() - t3) * 1000, 1),
         "detail": f"{gate['summary']} | OpenVEX statements: {len(vex_doc.get('statements', []))}",
     })
+
+    # Agent 4b (BLUE - Optional SOAR Webhook Dispatch)
+    if webhook_url and webhook_url.strip():
+        t_soar = time.perf_counter()
+        try:
+            soar_res = dispatch_soar_webhook(webhook_url, report)
+            soar_status = f"HTTP {soar_res.get('http_status')}"
+            soar_detail = f"Dispatched {soar_res.get('urgent_count')} urgent findings to SOAR webhook"
+        except Exception as exc:
+            soar_status = "WARN"
+            soar_detail = f"SOAR webhook skipped/failed: {exc}"
+        trace.append({
+            "agent": "blue-siem-soar-agent",
+            "team": "BLUE",
+            "status": soar_status,
+            "duration_ms": round((time.perf_counter() - t_soar) * 1000, 1),
+            "detail": soar_detail,
+        })
 
     # Agent 5 (BLUE - Custody Ledger Agent)
     t4 = time.perf_counter()

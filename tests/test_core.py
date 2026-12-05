@@ -564,6 +564,74 @@ def test_builtin_zero_install_scanners():
     assert dns_obs[0].source == "vulnsage-dns-discovery"
 
 
+def test_nextgen_ai_vapt_cloud_siem_and_rbac(tmp_path):
+    from unittest.mock import patch
+    from vulnsage.adaptive_vapt import map_finding_to_mitre, run_adaptive_followups, synthesize_ai_vapt_brief
+    from vulnsage.adapters.cloud_iac import parse_cloud_iac_bytes
+    from vulnsage.importer import import_uploaded_report
+    from vulnsage.siem_soar import export_siem_ecs_events, export_siem_cef_lines
+    from vulnsage.storage import WorkspaceStore
+    from vulnsage.auth import create_api_key, verify_api_token
+
+    # 1. Cloud-Native IaC & IAM Scanner
+    k8s_yaml = b"apiVersion: v1\nkind: Pod\nspec:\n  containers:\n  - name: app\n    image: myapp:latest\n    securityContext:\n      privileged: true\n"
+    iac_obs = parse_cloud_iac_bytes(k8s_yaml, filename="pod.yaml", default_asset="prod-k8s")
+    assert any("Privileged" in o.title for o in iac_obs)
+
+    iam_json = json.dumps({"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}).encode("utf-8")
+    res_iam = import_uploaded_report(iam_json, "iam_policy.json", output_dir=tmp_path / "cloud", workspace_id="cloud-aws")
+    assert res_iam["detected_format"] == "cloud-iam-json"
+    assert res_iam["findings_count"] >= 1
+
+    # 2. MITRE ATT&CK Mapping + AI Brief + SIEM ECS/CEF
+    rep = res_iam["report"]
+    mitre = map_finding_to_mitre(rep["findings"][0])
+    assert any(m["technique_id"] == "T1078" for m in mitre)
+    brief = synthesize_ai_vapt_brief(rep)
+    assert len(brief["narrative"]) > 30
+    ecs = export_siem_ecs_events(rep)
+    cef = export_siem_cef_lines(rep)
+    assert len(ecs) == len(rep["findings"])
+    assert cef[0].startswith("CEF:0|VulnSage|")
+
+    # 3. Adaptive Followups with mocked HTTP .env exposure
+    class _MockResp:
+        def __init__(self, status=200, body=b"DB_PASS=secret123", headers=None):
+            self.status = status
+            self._body = body
+            self.headers = self
+            self._hdrs = headers or {}
+        def get_all(self, name): return self._hdrs.get(name, [])
+        def read(self, n=-1): return self._body[:n] if n > 0 else self._body
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    def _mock_urlopen(req, timeout=2.5):
+        if req.full_url.endswith("/.env"):
+            return _MockResp(200, b"DB_PASS=secret123")
+        if req.full_url.endswith("/"):
+            return _MockResp(200, b"ok", {"Set-Cookie": ["sid=abc"]})
+        raise Exception("404")
+
+    init_obs = [Observation(asset="app.local", title="Open service: http", source="vulnsage-tcp-scanner", evidence="80 open", observed_at=utc_now(), port="80", service="tcp/80/http")]
+    with patch("vulnsage.adaptive_vapt.urllib.request.urlopen", side_effect=_mock_urlopen):
+        adp_obs, decisions = run_adaptive_followups("http://app.local", init_obs)
+        assert any(".env" in o.title for o in adp_obs)
+        assert any("Cookie" in o.title for o in adp_obs)
+        assert len(decisions) == 1
+
+    # 4. Continuous Schedules & Enterprise RBAC API Keys
+    db_file = tmp_path / "cloud" / "vulnsage.db"
+    store = WorkspaceStore(db_file)
+    sched = store.add_schedule("cloud-aws", "https://app.local", interval_minutes=30)
+    assert sched["interval_minutes"] == 30
+    assert len(store.list_schedules()) >= 1
+
+    created_key = create_api_key(db_file, label="CI Gate", role="analyst")
+    verified = verify_api_token(db_file, created_key["api_key"])
+    assert verified is not None and verified["role"] == "analyst"
+
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -589,4 +657,5 @@ if __name__ == "__main__":
     test_sqlite_multi_app_workspaces(t)
     test_enterprise_adapters_gate_ed25519_and_agents(t)
     test_builtin_zero_install_scanners()
+    test_nextgen_ai_vapt_cloud_siem_and_rbac(t)
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

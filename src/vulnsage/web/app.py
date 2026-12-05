@@ -27,9 +27,24 @@ app = FastAPI(title="VulnSage Intelligence Engine", version="0.2.2")
 REPORTS_DIR = Path("reports")
 CSRF_COOKIE_NAME = "vulnsage_csrf"
 
-# Security Middleware: Content Security Policy & Security Headers
+# Security Middleware: Content Security Policy, CSRF & Optional Enterprise RBAC
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    from ..auth import is_auth_enforced, verify_api_token
+
+    # Optional Enterprise API Key / RBAC Enforcement (set VULNSAGE_AUTH_REQUIRED=1)
+    if is_auth_enforced() and request.url.path.startswith("/api/"):
+        raw_key = request.headers.get("X-API-Key") or (
+            request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+            if request.headers.get("Authorization", "").startswith("Bearer ")
+            else ""
+        )
+        identity = verify_api_token(REPORTS_DIR / "vulnsage.db", raw_key)
+        if not identity:
+            return JSONResponse(status_code=401, content={"detail": "API key required (VULNSAGE_AUTH_REQUIRED=1)."})
+        if request.method in ("POST", "PUT", "DELETE", "PATCH") and identity.get("role") == "viewer":
+            return JSONResponse(status_code=403, content={"detail": "Role 'viewer' is read-only."})
+
     # CSRF Check on mutating requests
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
         # Exempt demo or test endpoints if no cookie yet
@@ -106,11 +121,27 @@ class AgentOrchestratePayload(BaseModel):
     max_score: float = 85.0
     fail_on_kev: bool = False
     sync_intel: bool = False
+    webhook_url: str = ""
 
 class PolicyEvalPayload(BaseModel):
     filename: str = "latest_report.json"
     max_score: float = 85.0
     fail_on_kev: bool = False
+
+class SchedulePayload(BaseModel):
+    workspace_id: str = "default"
+    target: str
+    interval_minutes: int = 60
+    webhook_url: str = ""
+
+class SoarDispatchPayload(BaseModel):
+    webhook_url: str
+    filename: str = "latest_report.json"
+    min_score: float = 65.0
+
+class ApiKeyPayload(BaseModel):
+    label: str
+    role: str = "analyst"
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
@@ -182,11 +213,14 @@ def _hydrate_intelligence_layers(data: dict[str, Any]) -> dict[str, Any]:
     from ..attack_paths import build_attack_paths
     from ..copilot import build_verification_copilot
     from ..remediation_diff import build_remediation_certificate
+    from ..adaptive_vapt import map_finding_to_mitre, synthesize_ai_vapt_brief
 
     data = apply_reviews_to_report(data, reports_dir=REPORTS_DIR)
     for f in data.get("findings", []):
         if "verification_copilot" not in f:
             f["verification_copilot"] = build_verification_copilot(f)
+        if "mitre_attack" not in f:
+            f["mitre_attack"] = map_finding_to_mitre(f)
     if "attack_paths" not in data:
         data["attack_paths"] = build_attack_paths(data.get("findings", []))
     if "remediation_certificate" not in data:
@@ -195,6 +229,8 @@ def _hydrate_intelligence_layers(data: dict[str, Any]) -> dict[str, Any]:
         except Exception:
             ledger_info = {}
         data["remediation_certificate"] = build_remediation_certificate(data, ledger_status=ledger_info)
+    if "ai_vapt_brief" not in data:
+        data["ai_vapt_brief"] = synthesize_ai_vapt_brief(data)
     return data
 
 
@@ -328,11 +364,103 @@ def orchestrate_agents(payload: AgentOrchestratePayload) -> dict[str, Any]:
             max_score=payload.max_score,
             fail_on_kev=payload.fail_on_kev,
             sync_intel=payload.sync_intel,
+            webhook_url=payload.webhook_url,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Agent pipeline error: {exc}")
+
+@app.get("/api/export/siem/ecs")
+def export_siem_ecs(filename: str = "latest_report.json") -> dict[str, Any]:
+    from ..siem_soar import export_siem_ecs_events
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    events = export_siem_ecs_events(data)
+    return {"format": "elastic-ecs-8.11", "count": len(events), "events": events}
+
+@app.get("/api/export/siem/cef")
+def export_siem_cef(filename: str = "latest_report.json") -> Response:
+    from ..siem_soar import export_siem_cef_lines
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return Response(content="\n".join(export_siem_cef_lines(data)), media_type="text/plain")
+
+@app.post("/api/soar/dispatch")
+def trigger_soar_dispatch(payload: SoarDispatchPayload) -> dict[str, Any]:
+    from ..siem_soar import dispatch_soar_webhook
+    safe_name = _safe_filename(payload.filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    try:
+        return dispatch_soar_webhook(payload.webhook_url, data, min_score=payload.min_score)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"SOAR webhook delivery failed: {exc}")
+
+@app.get("/api/schedules")
+def get_continuous_schedules() -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    return {"schedules": store.list_schedules()}
+
+@app.post("/api/schedules")
+def create_continuous_schedule(payload: SchedulePayload) -> dict[str, Any]:
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    sched = store.add_schedule(payload.workspace_id, payload.target, payload.interval_minutes, payload.webhook_url)
+    return {"status": "created", "schedule": sched}
+
+@app.post("/api/schedules/{schedule_id}/run")
+def run_continuous_schedule_now(schedule_id: int) -> dict[str, Any]:
+    from ..agents_hub import run_agent_pipeline
+    store = WorkspaceStore(REPORTS_DIR / "vulnsage.db")
+    schedules = store.list_schedules()
+    sched = next((s for s in schedules if s["id"] == schedule_id), None)
+    if not sched:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    res = run_agent_pipeline(
+        target=sched["target"],
+        workspace_id=sched["workspace_id"],
+        reports_dir=REPORTS_DIR,
+        confirmed=True,
+        authorised_by="Continuous VAPT Schedule",
+        webhook_url=sched.get("webhook_url", ""),
+    )
+    store.mark_schedule_run(schedule_id)
+    return res
+
+@app.get("/api/auth/status")
+def get_auth_status() -> dict[str, Any]:
+    from ..auth import is_auth_enforced, list_api_keys
+    return {
+        "auth_enforced": is_auth_enforced(),
+        "keys": list_api_keys(REPORTS_DIR / "vulnsage.db"),
+    }
+
+@app.post("/api/auth/keys")
+def generate_api_key_endpoint(payload: ApiKeyPayload) -> dict[str, Any]:
+    from ..auth import create_api_key
+    try:
+        return create_api_key(REPORTS_DIR / "vulnsage.db", label=payload.label, role=payload.role)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+@app.get("/api/ai/brief")
+def get_ai_vapt_brief(filename: str = "latest_report.json") -> dict[str, Any]:
+    safe_name = _safe_filename(filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return data.get("ai_vapt_brief", {})
 
 @app.post("/api/policy/evaluate")
 def evaluate_ci_policy(payload: PolicyEvalPayload) -> dict[str, Any]:

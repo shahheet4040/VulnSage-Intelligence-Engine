@@ -1101,9 +1101,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <!-- Hero Threat Posture Banner -->
         <div class="hero-banner">
           <div class="hero-text">
-            <span style="font-size: 11px; text-transform: uppercase; color: var(--accent); font-weight: 800; letter-spacing: 0.8px;">Phase 4 Strategic Executive Brief</span>
+            <span style="font-size: 11px; text-transform: uppercase; color: var(--accent); font-weight: 800; letter-spacing: 0.8px;">Next-Gen Adaptive AI VAPT Brief &amp; Threat Posture</span>
             <h3 id="hero-posture-title">Analyzing Threat Landscape...</h3>
             <p id="hero-posture-desc">Ingesting multi-scanner observations across Nmap and OpenVAS with automated CVE, EPSS, and CISA KEV weaponization enrichment.</p>
+            <div id="hero-ai-mitre-pills" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;"></div>
           </div>
           <div style="display: flex; gap: 10px; flex-shrink: 0;">
             <a href="/api/vex/openvex" target="_blank" class="btn btn-outline btn-sm">OpenVEX Feed</a>
@@ -1375,9 +1376,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
             <div class="upload-dropzone" id="upload-dropzone" onclick="document.getElementById('report-file-input').click()">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="margin: 0 auto;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              <div class="upload-dropzone-title" id="upload-file-label">Click to browse or drag &amp; drop a report file</div>
-              <div class="upload-dropzone-sub">Supports <code>.pdf</code>, <code>.sarif</code> (CodeQL/Semgrep), <code>.nessus</code>, <code>.xml</code> (Nmap/OpenVAS/Burp), <code>.json</code> (Trivy/CycloneDX/ZAP/Nuclei), <code>.txt</code></div>
-              <input type="file" id="report-file-input" accept=".pdf,.xml,.nessus,.sarif,.json,.jsonl,.txt" style="display: none;" onchange="onUploadFileSelected(this)">
+              <div class="upload-dropzone-title" id="upload-file-label">Click to browse or drag &amp; drop a report or IaC manifest</div>
+              <div class="upload-dropzone-sub">Supports <code>.pdf</code>, <code>.sarif</code>, <code>.nessus</code>, <code>.xml</code> (Nmap/OpenVAS/Burp), <code>.json</code> (Trivy/CycloneDX/ZAP/IAM), <code>Dockerfile</code>, <code>.yaml/.tf</code></div>
+              <input type="file" id="report-file-input" accept=".pdf,.xml,.nessus,.sarif,.json,.jsonl,.yaml,.yml,.tf,.txt" style="display: none;" onchange="onUploadFileSelected(this)">
             </div>
 
             <div class="form-group">
@@ -1520,6 +1521,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
                 </label>
               </div>
             </div>
+            <div class="form-group">
+              <label class="form-label">SOAR / ChatOps Webhook URL (Optional)</label>
+              <input type="text" id="agent-webhook" class="form-input" placeholder="e.g. https://hooks.slack.com/services/... (optional)">
+            </div>
             <div class="form-group" style="padding:10px 12px; background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.25); border-radius:6px;">
               <label style="display:flex; gap:8px; align-items:center; cursor:pointer;">
                 <input type="checkbox" id="agent-confirm" style="width:16px; height:16px; accent-color:var(--accent);">
@@ -1536,6 +1541,48 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div id="agent-trace-output" style="font-size:12.5px; color:var(--text-muted);">
               Click <strong>Evaluate CI/CD Policy Gate</strong> or execute the pipeline to view live agent handoffs and release-gate status.
             </div>
+          </div>
+        </div>
+
+        <!-- Continuous VAPT, SIEM/SOAR & Enterprise Auth Grid -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:18px; margin-bottom:24px;">
+          <!-- Continuous Schedule -->
+          <div class="glass-card">
+            <h4 class="card-title">🔁 Continuous Assessment Schedules</h4>
+            <p class="card-subtitle">Eliminate point-in-time gaps with ongoing workspace posture validation</p>
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <input type="text" id="sched-target" class="form-input" placeholder="http://127.0.0.1:8000" style="flex:1;">
+              <input type="number" id="sched-interval" class="form-input" value="60" style="width:80px;" title="Interval (mins)">
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="createScheduleUI()" style="width:100%; margin-bottom:10px;">+ Add Continuous Schedule</button>
+            <div id="schedules-list" style="font-size:12px; color:var(--text-muted);"></div>
+          </div>
+
+          <!-- SIEM / SOAR Export & Dispatch -->
+          <div class="glass-card">
+            <h4 class="card-title">📡 SIEM &amp; SOAR Integration Bus</h4>
+            <p class="card-subtitle">Feed correlated alerts &amp; ATT&amp;CK mappings to Splunk, Elastic, Wazuh, or Slack/Teams</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <a href="/api/export/siem/ecs" target="_blank" class="btn btn-outline btn-sm">Elastic / Wazuh ECS JSON</a>
+              <a href="/api/export/siem/cef" target="_blank" class="btn btn-outline btn-sm">Splunk / ArcSight CEF</a>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="dispatchSoarUI()" style="width:100%;">🚀 Dispatch Urgent Findings to SOAR Webhook</button>
+          </div>
+
+          <!-- Enterprise RBAC / API Keys -->
+          <div class="glass-card">
+            <h4 class="card-title">🔐 Enterprise RBAC &amp; API Keys</h4>
+            <p class="card-subtitle" id="auth-status-label">Checking authentication mode...</p>
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <input type="text" id="apikey-label" class="form-input" placeholder="Key label (e.g. GitHub CI)" style="flex:1;">
+              <select id="apikey-role" class="form-select" style="width:110px;">
+                <option value="analyst">Analyst</option>
+                <option value="admin">Admin</option>
+                <option value="viewer">Viewer</option>
+              </select>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="createApiKeyUI()" style="width:100%; margin-bottom:8px;">🔑 Generate RBAC API Key</button>
+            <div id="apikey-output" style="font-size:11.5px; color:var(--accent); font-family:'JetBrains Mono',monospace;"></div>
           </div>
         </div>
 
@@ -1828,13 +1875,24 @@ function renderDashboard() {
   document.getElementById('legend-val-med').textContent = med;
   document.getElementById('legend-val-low').textContent = low;
 
-  // Executive Summary Banner
+  // Executive Summary + AI Behavioral VAPT Brief
   const ex = currentReportData.executive_summary;
+  const aiBrief = currentReportData.ai_vapt_brief;
   if (ex) {
     document.getElementById('hero-posture-title').textContent = ex.overall_posture || 'Post-Assessment Review';
-    document.getElementById('hero-posture-desc').textContent = (ex.strategic_recommendations && ex.strategic_recommendations[0]) 
-      ? ex.strategic_recommendations[0] 
-      : 'Comprehensive multi-source security assessment conducted.';
+  }
+  const descEl = document.getElementById('hero-posture-desc');
+  if (aiBrief && aiBrief.narrative) {
+    descEl.textContent = aiBrief.narrative;
+  } else if (ex && ex.strategic_recommendations && ex.strategic_recommendations[0]) {
+    descEl.textContent = ex.strategic_recommendations[0];
+  }
+  const mitreBox = document.getElementById('hero-ai-mitre-pills');
+  if (mitreBox) {
+    const techs = (aiBrief && aiBrief.mitre_techniques) || [];
+    mitreBox.innerHTML = techs.slice(0, 6).map(t =>
+      `<span class="tag" style="background:rgba(139,92,246,0.16); color:#ddd6fe; border:1px solid rgba(139,92,246,0.35); font-size:10.5px;">ATT&amp;CK ${escapeHtml(t.technique_id)} • ${escapeHtml(t.tactic)}</span>`
+    ).join('');
   }
 
   // Render Attack-Path Chaining Context Graph & Remediation Diff
@@ -2041,9 +2099,13 @@ function buildFindingCard(f, idx) {
     relTag = '<span class="tag rel-separate">Distinct Observation</span>';
   }
 
-  // Analyst Badge
+  // Analyst & MITRE ATT&CK Badges
   const aStatus = f.analyst_status || 'unreviewed';
   const aBadge = `<span class="tag" style="background:#1e293b; color:#94a3b8; border:1px solid #334155;">${f.analyst_display || 'Unreviewed'}</span>`;
+  const mitreList = f.mitre_attack || [];
+  const mitreBadge = mitreList.length > 0
+    ? `<span class="tag" style="background:rgba(139,92,246,0.16); color:#ddd6fe; border:1px solid rgba(139,92,246,0.35);">ATT&amp;CK ${escapeHtml(mitreList[0].technique_id)}</span>`
+    : '';
 
   // Factor Rows
   let factorRows = '';
@@ -2066,6 +2128,7 @@ function buildFindingCard(f, idx) {
           ${ssvcTag}
           <span class="finding-title">${f.title || 'Security Finding'}</span>
           ${relTag}
+          ${mitreBadge}
           ${aBadge}
         </div>
         <div class="finding-meta">
@@ -2675,6 +2738,8 @@ async function loadDiagnostics() {
 
 // Red / Blue Agent Hub Functions
 async function loadAgentsRegistry() {
+  loadSchedulesUI();
+  loadAuthStatusUI();
   const grid = document.getElementById('agents-registry-grid');
   if (!grid) return;
   try {
@@ -2712,6 +2777,7 @@ async function runAgentPipelineUI() {
   const maxScore = parseFloat(document.getElementById('agent-max-score').value || '85');
   const syncKev = document.getElementById('agent-sync-kev').checked;
   const failKev = document.getElementById('agent-fail-kev').checked;
+  const webhookUrl = (document.getElementById('agent-webhook')?.value || '').trim();
   const btn = document.getElementById('btn-run-agents');
   const outBox = document.getElementById('agent-trace-output');
 
@@ -2729,7 +2795,8 @@ async function runAgentPipelineUI() {
         confirmed: true,
         max_score: maxScore,
         fail_on_kev: failKev,
-        sync_intel: syncKev
+        sync_intel: syncKev,
+        webhook_url: webhookUrl
       })
     });
     const data = await res.json();
@@ -2802,6 +2869,94 @@ async function syncLiveIntel() {
     showToast(`Threat Intel (${d.status}): ${d.kev_entries} KEV entries ready`, d.status === 'synced' ? 'success' : 'info');
   } catch (e) {
     showToast('Sync failed: ' + e, 'error');
+  }
+}
+
+async function loadSchedulesUI() {
+  const box = document.getElementById('schedules-list');
+  if (!box) return;
+  try {
+    const res = await fetch('/api/schedules');
+    const data = await res.json();
+    const list = data.schedules || [];
+    if (list.length === 0) {
+      box.innerHTML = '<div style="color:var(--text-dim);">No continuous schedules configured yet.</div>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 4).map(s => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; background:#080d17; border:1px solid var(--border); border-radius:6px; margin-bottom:6px;">
+        <div><strong style="color:#fff;">${escapeHtml(s.target)}</strong> (${s.interval_minutes}m)</div>
+        <button class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:11px;" onclick="runScheduleNowUI(${s.id})">Run Now</button>
+      </div>
+    `).join('');
+  } catch (e) { box.innerHTML = ''; }
+}
+
+async function createScheduleUI() {
+  const target = document.getElementById('sched-target').value.trim();
+  const interval = parseInt(document.getElementById('sched-interval').value || '60', 10);
+  if (!target) { showToast('Enter a target URL/host for continuous schedule.', 'error'); return; }
+  const webhook = (document.getElementById('agent-webhook')?.value || '').trim();
+  const res = await fetch('/api/schedules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+    body: JSON.stringify({ workspace_id: currentWorkspaceId, target: target, interval_minutes: interval, webhook_url: webhook })
+  });
+  if (res.ok) {
+    document.getElementById('sched-target').value = '';
+    showToast('Continuous VAPT schedule saved!', 'success');
+    loadSchedulesUI();
+  }
+}
+
+async function runScheduleNowUI(id) {
+  showToast('Running scheduled continuous VAPT check...', 'info');
+  const res = await fetch(`/api/schedules/${id}/run`, { method: 'POST', headers: { 'X-CSRF-Token': getCsrfToken() } });
+  if (res.ok) {
+    showToast('Scheduled continuous check complete!', 'success');
+    loadSchedulesUI();
+    initWorkspaces();
+    loadWorkspaceLatest(currentWorkspaceId);
+  }
+}
+
+async function dispatchSoarUI() {
+  const url = (document.getElementById('agent-webhook')?.value || '').trim();
+  if (!url) { showToast('Enter a SOAR / Slack / Teams Webhook URL in the left card first.', 'error'); return; }
+  const fn = document.getElementById('report-select').value || 'latest_report.json';
+  const res = await fetch('/api/soar/dispatch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+    body: JSON.stringify({ webhook_url: url, filename: fn, min_score: 65.0 })
+  });
+  const d = await res.json();
+  if (res.ok) showToast(`SOAR Dispatched: ${d.urgent_count} urgent alerts sent (HTTP ${d.http_status})`, 'success');
+  else showToast(d.detail || 'SOAR dispatch failed', 'error');
+}
+
+async function loadAuthStatusUI() {
+  const lbl = document.getElementById('auth-status-label');
+  if (!lbl) return;
+  try {
+    const res = await fetch('/api/auth/status');
+    const d = await res.json();
+    lbl.textContent = `Mode: ${d.auth_enforced ? 'STRICT RBAC ENFORCED' : 'Local Dev Mode (set VULNSAGE_AUTH_REQUIRED=1 to enforce)'} • ${(d.keys || []).length} key(s)`;
+  } catch (e) {}
+}
+
+async function createApiKeyUI() {
+  const label = document.getElementById('apikey-label').value.trim() || 'CI/CD Client';
+  const role = document.getElementById('apikey-role').value;
+  const res = await fetch('/api/auth/keys', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+    body: JSON.stringify({ label: label, role: role })
+  });
+  const d = await res.json();
+  if (res.ok) {
+    document.getElementById('apikey-output').textContent = `Key (${d.role}): ${d.api_key}`;
+    showToast('RBAC API Key generated!', 'success');
+    loadAuthStatusUI();
   }
 }
 

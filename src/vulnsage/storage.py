@@ -85,6 +85,31 @@ class WorkspaceStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS continuous_schedules (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id TEXT NOT NULL,
+                    target TEXT NOT NULL,
+                    interval_minutes INTEGER DEFAULT 60,
+                    webhook_url TEXT DEFAULT '',
+                    enabled INTEGER DEFAULT 1,
+                    last_run_at TEXT DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS api_keys (
+                    key_id TEXT PRIMARY KEY,
+                    label TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    key_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             # Ensure default workspace always exists
             conn.execute(
                 """
@@ -285,3 +310,28 @@ class WorkspaceStore:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM kev_catalog WHERE cve_id = ?", (cve,)).fetchone()
             return dict(row) if row else None
+
+    def add_schedule(self, workspace_id: str, target: str, interval_minutes: int = 60, webhook_url: str = "") -> dict[str, Any]:
+        ws = self.ensure_workspace(workspace_id or "default")
+        now = utc_now()
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO continuous_schedules (workspace_id, target, interval_minutes, webhook_url, enabled, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+                """,
+                (ws["id"], target.strip(), max(5, int(interval_minutes)), webhook_url.strip(), now),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM continuous_schedules WHERE id = ?", (cur.lastrowid,)).fetchone()
+            return dict(row)
+
+    def list_schedules(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM continuous_schedules ORDER BY id DESC").fetchall()
+            return [dict(r) for r in rows]
+
+    def mark_schedule_run(self, schedule_id: int) -> None:
+        with self._connect() as conn:
+            conn.execute("UPDATE continuous_schedules SET last_run_at = ? WHERE id = ?", (utc_now(), schedule_id))
+            conn.commit()
