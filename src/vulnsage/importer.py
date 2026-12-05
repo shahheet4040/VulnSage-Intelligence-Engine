@@ -144,6 +144,7 @@ def import_uploaded_report(
         parse_burp_xml,
         parse_nessus_xml,
     )
+    from .adapters.cloud_iac import parse_cloud_iac_bytes
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -208,9 +209,15 @@ def import_uploaded_report(
         elif '"bomFormat"' in head_txt or '"spdxVersion"' in head_txt:
             observations = parse_sbom_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
             detected_format = "sbom-json"
+        elif '"Statement"' in head_txt:
+            observations = parse_cloud_iac_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+            detected_format = "cloud-iam-json"
         else:
             observations = parse_json_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
             detected_format = "json"
+    elif ext in (".yaml", ".yml", ".tf") or safe_name.lower().startswith("dockerfile"):
+        observations = parse_cloud_iac_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+        detected_format = "cloud-iac"
     else:
         text = file_bytes.decode("utf-8", errors="replace")
         observations = parse_security_text(text, source_name="text-report", filename=safe_name, default_asset=default_asset)

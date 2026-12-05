@@ -10,11 +10,18 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [{name = "shahheet4040"}]
-dependencies = []
+dependencies = [
+  "defusedxml>=0.7.1",
+  "cryptography>=42.0",
+  "fastapi>=0.110.0",
+  "uvicorn>=0.27.0",
+  "python-multipart>=0.0.9",
+  "pypdf>=4.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "defusedxml>=0.7.1"]
-security = ["defusedxml>=0.7.1"]
+dev = ["pytest>=8.0", "httpx>=0.27.0"]
+security = ["defusedxml>=0.7.1", "cryptography>=42.0"]
 
 [project.scripts]
 vulnsage = "vulnsage.cli:main"

@@ -84,6 +84,19 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
         if text:
             return text
     except Exception as exc:
+        logger.debug(f"pdfplumber extraction skipped: {exc}")
+
+    # 3. Try pure-Python pypdf
+    try:
+        import io
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        pages = [(page.extract_text() or "") for page in reader.pages]
+        text = "\n".join(pages).strip()
+        if text:
+            return text
+    except Exception as exc:
         logger.warning(f"PDF text extraction failed: {exc}")
 
     # 3. Optional OCR fallback (pytesseract + PyMuPDF + Pillow) for scanned image-only PDFs
