@@ -9,6 +9,13 @@ from pathlib import Path
 from typing import Any
 from .models import utc_now, Observation, canonical_json
 
+try:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+    from cryptography.hazmat.primitives import serialization
+    ED25519_AVAILABLE = True
+except ImportError:
+    ED25519_AVAILABLE = False
+
 logger = logging.getLogger("vulnsage.integrity")
 
 GENESIS_HASH = "0" * 64
@@ -71,12 +78,41 @@ class AuditLedger:
         self.ledger_file = Path(ledger_file)
         self.ledger_file.parent.mkdir(parents=True, exist_ok=True)
         self.signing_key = get_or_create_system_signing_key(self.ledger_file.parent / ".ledger_key")
+        self.ed25519_priv, self.ed25519_pub_hex = self._get_or_create_ed25519_keypair(self.ledger_file.parent / ".ed25519.key")
         if not self.ledger_file.exists() or self.ledger_file.stat().st_size == 0:
             self._init_genesis()
+
+    def _get_or_create_ed25519_keypair(self, key_path: Path) -> tuple[Any, str]:
+        if not ED25519_AVAILABLE:
+            return None, ""
+        try:
+            if key_path.exists():
+                priv = Ed25519PrivateKey.from_private_bytes(key_path.read_bytes())
+            else:
+                priv = Ed25519PrivateKey.generate()
+                raw_priv = priv.private_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PrivateFormat.Raw,
+                    encryption_algorithm=serialization.NoEncryption(),
+                )
+                key_path.write_bytes(raw_priv)
+            pub_hex = priv.public_key().public_bytes(
+                encoding=serialization.Encoding.Raw,
+                format=serialization.PublicFormat.Raw,
+            ).hex()
+            return priv, pub_hex
+        except Exception as exc:
+            logger.debug(f"Ed25519 keypair fallback to HMAC only: {exc}")
+            return None, ""
 
     def _sign_block(self, block_hash: str) -> str:
         """Generate HMAC-SHA256 signature for a block hash."""
         return hmac.new(self.signing_key, block_hash.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def _sign_block_ed25519(self, block_hash: str) -> str:
+        if not self.ed25519_priv:
+            return ""
+        return self.ed25519_priv.sign(block_hash.encode("utf-8")).hex()
 
     def _init_genesis(self) -> None:
         """Create genesis block using canonical JSON encoding."""
@@ -141,12 +177,16 @@ class AuditLedger:
         canonical_bytes = canonical_json(raw_block_data)
         block_hash = hashlib.sha256(canonical_bytes).hexdigest()
         signature = self._sign_block(block_hash)
+        ed_sig = self._sign_block_ed25519(block_hash)
 
         entry = {
             **raw_block_data,
             "block_hash": block_hash,
-            "signature": signature
+            "signature": signature,
         }
+        if ed_sig:
+            entry["ed25519_sig"] = ed_sig
+            entry["ed25519_pubkey"] = self.ed25519_pub_hex
 
         with open(self.ledger_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, sort_keys=True) + "\n")
@@ -270,6 +310,18 @@ class AuditLedger:
                     "error": f"Cryptographic signature invalid for block {idx}"
                 }
 
+            # Verify Ed25519 asymmetric signature if present on block
+            if block.get("ed25519_sig") and block.get("ed25519_pubkey") and ED25519_AVAILABLE:
+                try:
+                    pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(block["ed25519_pubkey"]))
+                    pub.verify(bytes.fromhex(block["ed25519_sig"]), block["block_hash"].encode("utf-8"))
+                except Exception:
+                    return {
+                        "valid": False,
+                        "tampered_index": idx,
+                        "error": f"Ed25519 asymmetric signature invalid for block {idx}"
+                    }
+
             expected_prev = block["block_hash"]
 
         merkle_root = self.compute_ledger_merkle_root()
@@ -278,7 +330,9 @@ class AuditLedger:
             "total_blocks": len(blocks),
             "latest_block_hash": blocks[-1]["block_hash"],
             "merkle_root": merkle_root,
-            "status": "Tamper-evident chain of custody verified (RFC 8785 canonical hash + HMAC)"
+            "ed25519_enabled": ED25519_AVAILABLE and bool(self.ed25519_pub_hex),
+            "ed25519_pubkey": self.ed25519_pub_hex,
+            "status": "Tamper-evident chain of custody verified (RFC 8785 canonical hash + HMAC + Ed25519)"
         }
 
 def save_raw_evidence_file(

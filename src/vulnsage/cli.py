@@ -270,6 +270,12 @@ def main():
     exp_cmd.add_argument("--run", choices=["all", "e1", "e2", "e3", "e4", "e5"], default="all", help="Experiment to run")
     exp_cmd.add_argument("--json", action="store_true", help="Output raw JSON")
 
+    gate_cmd = sub.add_parser("gate", help="Evaluate CI/CD release policy gate (exits 1 on SSVC Act or threshold breach)")
+    gate_cmd.add_argument("--report", default="reports/latest_report.json", help="Assessment report JSON")
+    gate_cmd.add_argument("--max-score", type=float, default=85.0, help="Block findings >= score")
+    gate_cmd.add_argument("--fail-on-kev", action="store_true", help="Also fail if any CISA KEV CVE is unmitigated")
+    gate_cmd.add_argument("--json", action="store_true", help="Output JSON gate decision")
+
     args = parser.parse_args()
     try:
         if args.command == "demo":
@@ -357,6 +363,18 @@ def main():
         elif args.command == "ui":
             from .web.app import start_server
             start_server(host=args.host, port=args.port, open_browser=not args.no_browser)
+        elif args.command == "gate":
+            from .gate import evaluate_policy_gate
+            rep_path = Path(args.report)
+            report_data = apply_reviews_to_report(json.loads(rep_path.read_text(encoding="utf-8")), reports_dir=rep_path.parent)
+            gate_res = evaluate_policy_gate(report_data, max_score=args.max_score, fail_on_kev=args.fail_on_kev)
+            if args.json:
+                print(json.dumps(gate_res, indent=2))
+            else:
+                print(gate_res["summary"])
+                for b in gate_res["blockers"]:
+                    print(f"  [BLOCK] {b['title']} ({b['asset']}) - Score {b['score']} | SSVC: {b['ssvc_action']} | {', '.join(b['reasons'])}")
+            sys.exit(gate_res["exit_code"])
         elif args.command == "experiment":
             from .experiments.runner import run_all_experiments
             results = run_all_experiments()

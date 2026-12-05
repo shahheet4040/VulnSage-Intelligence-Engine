@@ -1028,6 +1028,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           Assessment & Importer
         </div>
       </li>
+      <li>
+        <div class="nav-item" onclick="switchTab('agents')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          Red/Blue Agents Hub
+        </div>
+      </li>
 
       <span class="nav-label">Security & Audit</span>
       <li>
@@ -1370,8 +1376,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <div class="upload-dropzone" id="upload-dropzone" onclick="document.getElementById('report-file-input').click()">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" style="margin: 0 auto;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <div class="upload-dropzone-title" id="upload-file-label">Click to browse or drag &amp; drop a report file</div>
-              <div class="upload-dropzone-sub">Supports <code>.pdf</code>, <code>.xml</code> (Nmap / OpenVAS), <code>.json</code> / <code>.jsonl</code> (ZAP / Nuclei), <code>.txt</code></div>
-              <input type="file" id="report-file-input" accept=".pdf,.xml,.json,.jsonl,.txt" style="display: none;" onchange="onUploadFileSelected(this)">
+              <div class="upload-dropzone-sub">Supports <code>.pdf</code>, <code>.sarif</code> (CodeQL/Semgrep), <code>.nessus</code>, <code>.xml</code> (Nmap/OpenVAS/Burp), <code>.json</code> (Trivy/CycloneDX/ZAP/Nuclei), <code>.txt</code></div>
+              <input type="file" id="report-file-input" accept=".pdf,.xml,.nessus,.sarif,.json,.jsonl,.txt" style="display: none;" onchange="onUploadFileSelected(this)">
             </div>
 
             <div class="form-group">
@@ -1475,6 +1481,66 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           <button class="btn btn-primary" onclick="loadDiagnostics()">🔄 Refresh Diagnostics</button>
         </div>
         <div id="doctor-telemetry-content"></div>
+      </section>
+
+
+      <!-- ================= TAB 7: RED / BLUE AGENTS HUB ================= -->
+      <section id="view-agents" class="tab-view">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px;">
+          <div>
+            <h3 style="font-size:19px; font-weight:800;">Unified Red &amp; Blue Team Agent Orchestration Hub</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-top:2px;">Connect offensive discovery/AppSec tools (Red) with correlation, EPSS/LEV threat intel, CI/CD policy gates, and Ed25519 audit logging (Blue)</p>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-outline btn-sm" onclick="syncLiveIntel()">🌐 Sync Live CISA KEV</button>
+            <button class="btn btn-outline btn-sm" onclick="evaluatePolicyGateUI()">🚦 Evaluate CI/CD Policy Gate</button>
+          </div>
+        </div>
+
+        <div class="analytics-grid" style="margin-bottom:22px;">
+          <!-- Run Unified Pipeline Card -->
+          <div class="glass-card">
+            <h4 class="card-title">🤖 Run End-to-End Red → Blue Agent Pipeline</h4>
+            <p class="card-subtitle">Executes authorized surface discovery, correlation, attack-path chaining, threat intel, CI/CD gate, and Ed25519 custody signing</p>
+            <div class="form-group">
+              <label class="form-label">Target App URL / Host</label>
+              <input type="text" id="agent-target" class="form-input" value="http://127.0.0.1:8000">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+              <div>
+                <label class="form-label">Gate Max Score</label>
+                <input type="number" id="agent-max-score" class="form-input" value="85">
+              </div>
+              <div style="display:flex; flex-direction:column; justify-content:flex-end; gap:8px;">
+                <label style="display:flex; gap:8px; align-items:center; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="agent-sync-kev" style="accent-color:var(--accent);"> Sync Live CISA KEV
+                </label>
+                <label style="display:flex; gap:8px; align-items:center; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="agent-fail-kev" style="accent-color:var(--accent);"> Fail Gate on KEV
+                </label>
+              </div>
+            </div>
+            <div class="form-group" style="padding:10px 12px; background:rgba(6,182,212,0.08); border:1px solid rgba(6,182,212,0.25); border-radius:6px;">
+              <label style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+                <input type="checkbox" id="agent-confirm" style="width:16px; height:16px; accent-color:var(--accent);">
+                <span style="font-size:12.5px; font-weight:700; color:#fff;">Written Scope Authorization Confirmed</span>
+              </label>
+            </div>
+            <button class="btn btn-primary" id="btn-run-agents" onclick="runAgentPipelineUI()" style="width:100%;">⚡ Execute Unified Agent Pipeline</button>
+          </div>
+
+          <!-- Pipeline Execution Trace / CI Gate Result -->
+          <div class="glass-card">
+            <h4 class="card-title">📊 Agent Execution Trace &amp; CI/CD Policy Gate</h4>
+            <p class="card-subtitle">Real-time step-by-step handoff from Red discovery agents to Blue governance agents</p>
+            <div id="agent-trace-output" style="font-size:12.5px; color:var(--text-muted);">
+              Click <strong>Evaluate CI/CD Policy Gate</strong> or execute the pipeline to view live agent handoffs and release-gate status.
+            </div>
+          </div>
+        </div>
+
+        <h4 style="font-size:15px; font-weight:800; color:#fff; margin-bottom:12px;">Connected Red &amp; Blue Agents Registry</h4>
+        <div id="agents-registry-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:14px;"></div>
       </section>
 
     </div>
@@ -1652,7 +1718,8 @@ function switchTab(tabId) {
     studio: ['Assessment & Importer Studio', 'Authorized conservative scanning and Nmap/OpenVAS report ingestion'],
     ledger: ['Tamper-Evident Chain-of-Custody Ledger', 'RFC 8785 canonical hash chain with HMAC signatures and Git anchoring'],
     research: ['Academic Research Evaluation Suite', 'Masking benchmark comparisons, sensitivity analysis, and red-team attacks'],
-    doctor: ['System Health Diagnostics & Doctor', 'Tool installation diagnostics, environment integrity, and auto-repair']
+    doctor: ['System Health Diagnostics & Doctor', 'Tool installation diagnostics, environment integrity, and auto-repair'],
+    agents: ['Red & Blue Team Agent Orchestration Hub', 'Unified pipeline connecting offensive scanners with Blue Team intelligence, CI/CD gates, and Ed25519 custody']
   };
 
   if (titles[tabId]) {
@@ -1672,6 +1739,7 @@ function switchTab(tabId) {
   if (tabId === 'ledger') { loadLedger(); verifyLedgerIntegrity(); }
   if (tabId === 'research') { loadResearchBenchmarks(); }
   if (tabId === 'doctor') { loadDiagnostics(); }
+  if (tabId === 'agents') { loadAgentsRegistry(); }
 }
 
 // Report Loading
@@ -2599,6 +2667,138 @@ async function loadDiagnostics() {
     container.innerHTML = html;
   } catch(e) {
     container.innerHTML = 'Diagnostics failed: ' + e;
+  }
+}
+
+// Red / Blue Agent Hub Functions
+async function loadAgentsRegistry() {
+  const grid = document.getElementById('agents-registry-grid');
+  if (!grid) return;
+  try {
+    const res = await fetch('/api/agents');
+    const data = await res.json();
+    grid.innerHTML = (data.agents || []).map(ag => {
+      const isRed = ag.team === 'RED';
+      const badgeCls = isRed ? 'badge-critical' : 'tag-ssvc-track';
+      return `
+        <div class="glass-card" style="padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span class="tag ${badgeCls}">${ag.team} TEAM AGENT</span>
+            <span style="font-size:11px; color:#34d399; font-weight:700;">${escapeHtml(ag.status)}</span>
+          </div>
+          <h5 style="font-size:14.5px; font-weight:800; color:#fff; margin-bottom:6px;">${escapeHtml(ag.name)}</h5>
+          <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">${escapeHtml(ag.role)}</p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${(ag.tools || []).map(t => `<span class="tag" style="background:#080d17; border:1px solid var(--border); color:#cbd5e1; font-size:10.5px;">${escapeHtml(t)}</span>`).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    grid.innerHTML = 'Failed to load agents: ' + e;
+  }
+}
+
+async function runAgentPipelineUI() {
+  const confirmed = document.getElementById('agent-confirm').checked;
+  if (!confirmed) {
+    showToast('Confirm written scope authorization before running agents!', 'error');
+    return;
+  }
+  const target = document.getElementById('agent-target').value.trim();
+  const maxScore = parseFloat(document.getElementById('agent-max-score').value || '85');
+  const syncKev = document.getElementById('agent-sync-kev').checked;
+  const failKev = document.getElementById('agent-fail-kev').checked;
+  const btn = document.getElementById('btn-run-agents');
+  const outBox = document.getElementById('agent-trace-output');
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Orchestrating Red → Blue Agents...';
+  outBox.innerHTML = '<div style="color:var(--accent);">Running multi-agent security orchestration pipeline...</div>';
+
+  try {
+    const res = await fetch('/api/agents/orchestrate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({
+        target: target,
+        workspace_id: currentWorkspaceId,
+        confirmed: true,
+        max_score: maxScore,
+        fail_on_kev: failKev,
+        sync_intel: syncKev
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      outBox.innerHTML = `<div style="color:#f43f5e;">Error: ${escapeHtml(data.detail || 'Pipeline failed')}</div>`;
+      return;
+    }
+    const gate = data.policy_gate || {};
+    outBox.innerHTML = `
+      <div style="padding:10px 12px; border-radius:6px; margin-bottom:12px; border:1px solid ${gate.passed ? '#10b981' : '#f43f5e'}; background:${gate.passed ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)'}; color:${gate.passed ? '#34d399' : '#fca5a5'};">
+        <strong>${escapeHtml(gate.summary)}</strong>
+      </div>
+      ${(data.trace || []).map(step => `
+        <div style="background:#080d17; border:1px solid var(--border); border-radius:6px; padding:10px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
+            <strong style="color:#fff;">[${escapeHtml(step.team)}] ${escapeHtml(step.agent)}</strong>
+            <span style="color:var(--accent); font-family:'JetBrains Mono',monospace;">${escapeHtml(step.status)} • ${step.duration_ms} ms</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(step.detail)}</div>
+        </div>
+      `).join('')}
+    `;
+    showToast('Unified Agent Pipeline complete!', 'success');
+    await initWorkspaces();
+    await initReports();
+    await loadWorkspaceLatest(currentWorkspaceId);
+  } catch (e) {
+    outBox.innerHTML = 'Pipeline error: ' + e;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Execute Unified Agent Pipeline';
+  }
+}
+
+async function evaluatePolicyGateUI() {
+  const filename = document.getElementById('report-select').value || 'latest_report.json';
+  const maxScore = parseFloat(document.getElementById('agent-max-score')?.value || '85');
+  const failKev = Boolean(document.getElementById('agent-fail-kev')?.checked);
+  const outBox = document.getElementById('agent-trace-output');
+  try {
+    const res = await fetch('/api/policy/evaluate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+      body: JSON.stringify({ filename: filename, max_score: maxScore, fail_on_kev: failKev })
+    });
+    const gate = await res.json();
+    outBox.innerHTML = `
+      <div style="padding:12px; border-radius:6px; margin-bottom:10px; border:1px solid ${gate.passed ? '#10b981' : '#f43f5e'}; background:${gate.passed ? 'rgba(16,185,129,0.12)' : 'rgba(244,63,94,0.12)'}; color:${gate.passed ? '#34d399' : '#fca5a5'};">
+        <strong>CI/CD Gate (Exit Code ${gate.exit_code}): ${escapeHtml(gate.summary)}</strong>
+      </div>
+      ${(gate.blockers || []).map(b => `
+        <div style="background:#080d17; border:1px solid var(--border); padding:9px; border-radius:6px; margin-bottom:6px; font-size:12px;">
+          <strong style="color:#fff;">${escapeHtml(b.title)}</strong> (<code>${escapeHtml(b.asset)}</code>) — Score ${b.score}, SSVC: ${escapeHtml(b.ssvc_action)}
+        </div>
+      `).join('')}
+    `;
+  } catch (e) {
+    showToast('Gate evaluation failed: ' + e, 'error');
+  }
+}
+
+async function syncLiveIntel() {
+  showToast('Syncing live CISA KEV threat intelligence feed...', 'info');
+  try {
+    const res = await fetch('/api/threat-intel/sync', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': getCsrfToken() }
+    });
+    const d = await res.json();
+    showToast(`Threat Intel (${d.status}): ${d.kev_entries} KEV entries ready`, d.status === 'synced' ? 'success' : 'info');
+  } catch (e) {
+    showToast('Sync failed: ' + e, 'error');
   }
 }
 

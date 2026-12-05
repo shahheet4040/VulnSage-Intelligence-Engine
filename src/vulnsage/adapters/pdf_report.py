@@ -80,9 +80,29 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
 
         with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
             pages = [p.extract_text() or "" for p in pdf.pages]
-        return "\n".join(pages).strip()
+        text = "\n".join(pages).strip()
+        if text:
+            return text
     except Exception as exc:
         logger.warning(f"PDF text extraction failed: {exc}")
+
+    # 3. Optional OCR fallback (pytesseract + PyMuPDF + Pillow) for scanned image-only PDFs
+    try:
+        import io
+        import fitz
+        import pytesseract
+        from PIL import Image
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        ocr_pages = []
+        for page in doc[:15]:  # bound OCR latency on large scans
+            pix = page.get_pixmap(dpi=200)
+            img = Image.open(io.BytesIO(pix.tobytes("png")))
+            ocr_pages.append(pytesseract.image_to_string(img) or "")
+        doc.close()
+        return "\n".join(ocr_pages).strip()
+    except Exception as exc:
+        logger.debug(f"OCR fallback skipped/unavailable: {exc}")
         return ""
 
 

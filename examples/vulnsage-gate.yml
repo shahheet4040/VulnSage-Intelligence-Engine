@@ -1,0 +1,24 @@
+# Example GitHub Actions Workflow: VulnSage AppSec Policy Gate
+# Copy into your application repo at .github/workflows/vulnsage-gate.yml
+name: VulnSage Security Gate
+
+on: [push, pull_request]
+
+jobs:
+  security-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 1. Run your scanner(s) (e.g., Trivy / Semgrep / ZAP) and output JSON/SARIF
+      # - name: Run Trivy
+      #   run: trivy fs --format json -o trivy.json .
+
+      # 2. Ingest into VulnSage, generate OpenVEX, and enforce CI/CD Policy Gate
+      - name: Evaluate VulnSage Policy Gate
+        run: |
+          PYTHONPATH=src python -m vulnsage gate --report reports/latest_report.json --max-score 85 --fail-on-kev

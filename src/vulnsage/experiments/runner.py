@@ -10,13 +10,15 @@ from .e5_analyst_protocol import get_analyst_study_protocol
 from ..models import Observation, utc_now
 
 def run_all_experiments(
-    ground_truth_path: str = "research/ground_truth_sample.json",
+    ground_truth_path: str = "research/expanded_ground_truth.json",
     prospective_path: str = "research/prospective_dataset.json"
 ) -> dict[str, Any]:
     """
     Executes all 5 empirical research experiments (E1 to E5) and returns consolidated results.
     """
     gt_file = Path(ground_truth_path)
+    if not gt_file.exists():
+        gt_file = Path("research/ground_truth_sample.json")
     pro_file = Path(prospective_path)
 
     gt_data = json.loads(gt_file.read_text(encoding="utf-8")) if gt_file.exists() else {}

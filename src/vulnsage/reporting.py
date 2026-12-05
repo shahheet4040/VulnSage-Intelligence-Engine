@@ -175,6 +175,7 @@ def build_report(
         intel = group.get("threat_intel", {})
         cvss = max([x.get("cvss", 0) for x in evidence] + [intel.get("cvss_v3", 0)], default=0.0)
         epss = max([x.get("epss", 0) for x in evidence] + [intel.get("epss_score", 0)], default=0.0)
+        lev = max([x.get("lev", 0) for x in evidence] + [intel.get("lev_score", 0)], default=0.0)
         kev = any(x.get("kev", False) for x in evidence) or intel.get("kev", {}).get("listed", False)
         exposed = any(x.get("exposed", False) for x in evidence)
 
@@ -187,6 +188,7 @@ def build_report(
         risk = prioritise(
             cvss=cvss,
             epss=epss,
+            lev=lev,
             kev=kev,
             exposed=exposed,
             confidence=group.get("confidence_indicator", 0.5),

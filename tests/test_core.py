@@ -440,6 +440,93 @@ def test_sqlite_multi_app_workspaces(tmp_path):
     assert len(hist_a) == 2
 
 
+def test_enterprise_adapters_gate_ed25519_and_agents(tmp_path):
+    from vulnsage.importer import import_uploaded_report
+    from vulnsage.storage import WorkspaceStore
+    from vulnsage.gate import evaluate_policy_gate
+    from vulnsage.agents_hub import get_agent_registry, run_agent_pipeline
+    import vulnsage.runner as runner
+
+    out_dir = tmp_path / "ent"
+
+    # 1. SARIF (CodeQL/Semgrep)
+    sarif_doc = {
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "Semgrep", "rules": [{"id": "py.sql-inj", "properties": {"tags": ["CWE-89"], "security-severity": "8.8"}}]}},
+            "results": [{"ruleId": "py.sql-inj", "level": "error", "message": {"text": "SQL Injection in query"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "app/db.py"}, "region": {"startLine": 42}}}]}],
+        }],
+    }
+    res_sarif = import_uploaded_report(json.dumps(sarif_doc).encode("utf-8"), "code.sarif", output_dir=out_dir, workspace_id="appsec")
+    assert res_sarif["detected_format"] == "sarif"
+    assert res_sarif["findings_count"] == 1
+
+    # 2. Trivy JSON
+    trivy_doc = {
+        "ArtifactName": "myapp:latest",
+        "Results": [{"Target": "myapp:latest", "Vulnerabilities": [{"VulnerabilityID": "CVE-2014-0160", "PkgName": "openssl", "InstalledVersion": "1.0.1f", "FixedVersion": "1.0.1g", "Severity": "HIGH", "CweIDs": ["CWE-125"]}]}],
+    }
+    res_trivy = import_uploaded_report(json.dumps(trivy_doc).encode("utf-8"), "trivy.json", output_dir=out_dir, workspace_id="container")
+    assert res_trivy["detected_format"] == "trivy-json"
+    assert res_trivy["findings_count"] == 1
+
+    # 3. CycloneDX SBOM
+    cdx_doc = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "metadata": {"component": {"name": "billing-svc"}},
+        "vulnerabilities": [{"id": "CVE-2021-41773", "ratings": [{"score": 9.8, "severity": "critical"}], "cwes": [22]}],
+    }
+    res_cdx = import_uploaded_report(json.dumps(cdx_doc).encode("utf-8"), "sbom.json", output_dir=out_dir, workspace_id="sbom")
+    assert res_cdx["detected_format"] == "sbom-json"
+    assert res_cdx["findings_count"] == 1
+
+    # 4. Burp XML + Nessus XML
+    burp_xml = b"<issues><issue><name>XSS Reflected</name><host>shop.local</host><path>/search</path><severity>High</severity><confidence>Certain</confidence><issueDetail>CWE-79 reflected input</issueDetail></issue></issues>"
+    res_burp = import_uploaded_report(burp_xml, "burp.xml", output_dir=out_dir, workspace_id="burp")
+    assert res_burp["detected_format"] == "burp-xml"
+
+    nessus_xml = b'<NessusClientData_v2><Report><ReportHost name="10.0.0.9"><ReportItem port="443" svc_name="https" protocol="tcp" severity="3" pluginID="1234" pluginName="OpenSSL Issue"><cve>CVE-2014-0160</cve><cvss3_base_score>7.5</cvss3_base_score><synopsis>TLS flaw</synopsis></ReportItem></ReportHost></Report></NessusClientData_v2>'
+    res_nes = import_uploaded_report(nessus_xml, "scan.nessus", output_dir=out_dir, workspace_id="nessus")
+    assert res_nes["detected_format"] == "nessus-xml"
+
+    # 5. SQLite EPSS history & NIST LEV
+    store = WorkspaceStore(out_dir / "vulnsage.db")
+    store.record_epss_observation("CVE-2025-0001", 0.2, observed_date="2026-11-01")
+    store.record_epss_observation("CVE-2025-0001", 0.3, observed_date="2026-11-02")
+    lev = store.compute_nist_lev("CVE-2025-0001")
+    assert abs(lev - 0.44) < 0.001
+
+    # 6. CI/CD Policy Gate (blocks SSVC Act, allows false_positive exemption)
+    sample_rep = {
+        "findings": [
+            {"group_id": "g1", "title": "Critical RCE", "asset": "app", "analyst_status": "unreviewed", "risk": {"score": 92.0, "ssvc_action": "Act"}},
+        ]
+    }
+    g_fail = evaluate_policy_gate(sample_rep)
+    assert g_fail["passed"] is False and g_fail["exit_code"] == 1
+    sample_rep["findings"][0]["analyst_status"] = "false_positive"
+    g_pass = evaluate_policy_gate(sample_rep)
+    assert g_pass["passed"] is True and g_pass["exit_code"] == 0
+
+    # 7. Ed25519 Ledger verification
+    chain_v = AuditLedger(out_dir / "audit_ledger.jsonl").verify_chain()
+    assert chain_v["valid"] is True
+    assert chain_v["ed25519_enabled"] is True
+
+    # 8. Red/Blue Agent Registry & Pipeline (mock nmap off for fast test)
+    orig_avail = runner.tool_available
+    runner.tool_available = lambda _: False
+    try:
+        reg = get_agent_registry()
+        assert any(a["team"] == "RED" for a in reg) and any(a["team"] == "BLUE" for a in reg)
+        pipe = run_agent_pipeline("http://127.0.0.1:59998", workspace_id="agent-test", reports_dir=out_dir, confirmed=True)
+        assert pipe["status"] == "success"
+        assert len(pipe["trace"]) >= 4
+    finally:
+        runner.tool_available = orig_avail
+
+
 if __name__ == "__main__":
     t = Path(tempfile.mkdtemp())
     print("Running VulnSage Hardened Test Suite...")
@@ -463,4 +550,5 @@ if __name__ == "__main__":
     test_uploaded_pdf_and_web_probe_parsing(t)
     test_attack_paths_copilot_and_remediation_diff(t)
     test_sqlite_multi_app_workspaces(t)
+    test_enterprise_adapters_gate_ed25519_and_agents(t)
     print("\n[SUCCESS] ALL TEST SUITES PASSED CLEANLY!")

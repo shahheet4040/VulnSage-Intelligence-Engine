@@ -1,0 +1,2406 @@
+{
+  "benchmark_target": "Expanded Multi-Scanner Synthetic/Lab Benchmark (N=240 Genuine Flaws across 24 Hosts)",
+  "benchmark_description": "Deterministic 240-case benchmark seeding same-port multi-CVE collisions, CVE-less findings, web header weaknesses, and KEV flaws across Nmap and OpenVAS observations (reduces Rule-of-Three 95% upper bound to 1.25%).",
+  "genuine_vulnerabilities": [
+    {
+      "asset": "10.20.1.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.1.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.1.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.1.10"
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.2.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.2.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.2.10"
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.3.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.3.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.3.10"
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.4.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.4.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.4.10"
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.5.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.5.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.5.10"
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.6.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.6.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.6.10"
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.7.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.7.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.7.10"
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.8.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.8.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.8.10"
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.9.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.9.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.9.10"
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.10.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.10.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.10.10"
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.11.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.11.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.11.10"
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.12.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.12.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.12.10"
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.13.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.13.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.13.10"
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.14.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.14.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.14.10"
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.15.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.15.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.15.10"
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.16.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.16.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.16.10"
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.17.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.17.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.17.10"
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.18.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.18.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.18.10"
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.19.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.19.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.19.10"
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.20.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.20.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.20.10"
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.21.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.21.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.21.10"
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.22.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.22.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.22.10"
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.23.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.23.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.23.10"
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "21",
+      "vuln_id": "CVE-2011-2523",
+      "title": "vsftpd 2.3.4 Backdoor Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.965,
+      "kev": true
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "21",
+      "vuln_id": "",
+      "title": "Anonymous FTP Login Allowed",
+      "severity": "MEDIUM",
+      "cvss": 5.3,
+      "epss": 0.05,
+      "kev": false
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "22",
+      "vuln_id": "CVE-2008-0166",
+      "title": "Debian OpenSSL Predictable PRNG Key Generation (Predictable Keys)",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.32,
+      "kev": true
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "22",
+      "vuln_id": "",
+      "title": "SSH Weak MAC / Cipher Algorithms Supported",
+      "severity": "LOW",
+      "cvss": 3.7,
+      "epss": 0.01,
+      "kev": false
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "80",
+      "vuln_id": "CVE-2021-41773",
+      "title": "Apache HTTP Server 2.4.49 Path Traversal and Remote Code Execution",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.972,
+      "kev": true
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "80",
+      "vuln_id": "",
+      "title": "Apache HTTP Server Version Banner Information Disclosure",
+      "severity": "LOW",
+      "cvss": 5.0,
+      "epss": 0.04,
+      "kev": false
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "3306",
+      "vuln_id": "CVE-2012-2122",
+      "title": "MySQL Authentication Bypass via memcmp() Return Value Checking",
+      "severity": "CRITICAL",
+      "cvss": 9.0,
+      "epss": 0.88,
+      "kev": true
+    },
+    {
+      "asset": "10.20.24.10",
+      "port": "445",
+      "vuln_id": "CVE-2017-0144",
+      "title": "SMBv1 Remote Code Execution (EternalBlue / MS17-010)",
+      "severity": "CRITICAL",
+      "cvss": 9.8,
+      "epss": 0.985,
+      "kev": true
+    },
+    {
+      "port": "443",
+      "vuln_id": "CVE-2014-0160",
+      "title": "OpenSSL Heartbleed TLS Information Disclosure",
+      "severity": "HIGH",
+      "cvss": 7.5,
+      "epss": 0.968,
+      "kev": true,
+      "asset": "10.20.24.10"
+    },
+    {
+      "port": "443",
+      "vuln_id": "",
+      "title": "Missing Content-Security-Policy Web Security Header",
+      "severity": "MEDIUM",
+      "cvss": 4.3,
+      "epss": 0.02,
+      "kev": false,
+      "asset": "10.20.24.10"
+    }
+  ]
+}

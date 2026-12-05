@@ -137,6 +137,24 @@ class ThreatIntelEngine:
         self.cache_file = Path(cache_file)
         self.cache: dict[str, Any] = {}
         self._load_cache()
+        try:
+            from .storage import WorkspaceStore
+            self.store: WorkspaceStore | None = WorkspaceStore(self.cache_file.parent / "vulnsage.db")
+        except Exception:
+            self.store = None
+
+    def sync_cisa_kev_live(self, timeout: float = 5.0) -> dict[str, Any]:
+        """Fetch the live CISA Known Exploited Vulnerabilities (KEV) JSON feed and store in SQLite."""
+        url = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "VulnSage-Engine/0.2.2"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            vulns = data.get("vulnerabilities", [])
+            count = self.store.upsert_kev_entries(vulns) if self.store else len(vulns)
+            return {"status": "synced", "kev_entries": count, "catalog_version": data.get("catalogVersion", "")}
+        except Exception as exc:
+            return {"status": "offline_fallback", "error": str(exc), "kev_entries": len(CURATED_INTEL_DB)}
 
     def _load_cache(self) -> None:
         if self.cache_file.exists():
@@ -231,14 +249,34 @@ class ThreatIntelEngine:
         for finding in findings:
             vuln_id = finding.get("vuln_id", "").strip().upper()
             if vuln_id and vuln_id.startswith("CVE-"):
-                intel = self.query_cve(vuln_id, online_lookup=online_lookup)
+                intel = dict(self.query_cve(vuln_id, online_lookup=online_lookup))
+                # Merge live SQLite KEV catalog + compute real NIST LEV over EPSS history
+                if self.store:
+                    kev_row = self.store.get_kev_entry(vuln_id)
+                    if kev_row and not intel.get("kev", {}).get("listed"):
+                        intel["kev"] = {
+                            "listed": True,
+                            "vendor_project": kev_row.get("vendor_project", ""),
+                            "product": kev_row.get("product", ""),
+                            "date_added": kev_row.get("date_added", ""),
+                            "required_action": kev_row.get("required_action", ""),
+                        }
+                    epss_val = float(intel.get("epss_score", 0.0) or 0.0)
+                    if epss_val > 0:
+                        self.store.record_epss_observation(vuln_id, epss_val, float(intel.get("epss_percentile", 0.0) or 0.0))
+                    intel["lev_score"] = self.store.compute_nist_lev(vuln_id, current_epss=epss_val)
+                else:
+                    intel["lev_score"] = float(intel.get("epss_score", 0.0) or 0.0)
+
                 finding["threat_intel"] = intel
 
-                # Update CVSS / EPSS / KEV if higher threat data was verified
+                # Update CVSS / EPSS / KEV / LEV if higher threat data was verified
                 evidence = finding.get("evidence", [])
                 for ev in evidence:
                     if intel.get("epss_score") and not ev.get("epss"):
                         ev["epss"] = intel["epss_score"]
+                    if intel.get("lev_score") and not ev.get("lev"):
+                        ev["lev"] = intel["lev_score"]
                     if intel.get("kev", {}).get("listed") and not ev.get("kev"):
                         ev["kev"] = True
                     if intel.get("cvss_v3") and ev.get("cvss", 0) == 0:

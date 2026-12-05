@@ -98,6 +98,20 @@ class ReviewPayload(BaseModel):
     analyst: str
     notes: str = ""
 
+class AgentOrchestratePayload(BaseModel):
+    target: str
+    workspace_id: str = "default"
+    authorised_by: str = "Security Lead"
+    confirmed: bool = False
+    max_score: float = 85.0
+    fail_on_kev: bool = False
+    sync_intel: bool = False
+
+class PolicyEvalPayload(BaseModel):
+    filename: str = "latest_report.json"
+    max_score: float = 85.0
+    fail_on_kev: bool = False
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return DASHBOARD_HTML
@@ -295,6 +309,46 @@ def get_sensitivity_analysis(filename: str = "latest_report.json") -> dict[str, 
         "weight_sensitivity": sensitivity,
         "strategy_benchmarks": benchmarks
     }
+
+@app.get("/api/agents")
+def list_red_blue_agents() -> dict[str, Any]:
+    from ..agents_hub import get_agent_registry
+    return {"agents": get_agent_registry()}
+
+@app.post("/api/agents/orchestrate")
+def orchestrate_agents(payload: AgentOrchestratePayload) -> dict[str, Any]:
+    from ..agents_hub import run_agent_pipeline
+    try:
+        return run_agent_pipeline(
+            target=payload.target,
+            workspace_id=payload.workspace_id,
+            reports_dir=REPORTS_DIR,
+            confirmed=payload.confirmed,
+            authorised_by=payload.authorised_by,
+            max_score=payload.max_score,
+            fail_on_kev=payload.fail_on_kev,
+            sync_intel=payload.sync_intel,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Agent pipeline error: {exc}")
+
+@app.post("/api/policy/evaluate")
+def evaluate_ci_policy(payload: PolicyEvalPayload) -> dict[str, Any]:
+    from ..gate import evaluate_policy_gate
+    safe_name = _safe_filename(payload.filename)
+    rep_file = REPORTS_DIR / safe_name
+    if not rep_file.exists():
+        raise HTTPException(status_code=404, detail="Report not found")
+    data = _hydrate_intelligence_layers(json.loads(rep_file.read_text(encoding="utf-8")))
+    return evaluate_policy_gate(data, max_score=payload.max_score, fail_on_kev=payload.fail_on_kev)
+
+@app.post("/api/threat-intel/sync")
+def sync_live_threat_intel() -> dict[str, Any]:
+    from ..threat_intel import ThreatIntelEngine
+    engine = ThreatIntelEngine(REPORTS_DIR / "threat_intel_cache.json")
+    return engine.sync_cisa_kev_live()
 
 @app.get("/api/experiments")
 def get_all_experiments_results() -> dict[str, Any]:

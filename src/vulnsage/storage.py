@@ -63,6 +63,28 @@ class WorkspaceStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_snapshots_ws ON scan_snapshots(workspace_id, id DESC)"
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS epss_history (
+                    cve_id TEXT NOT NULL,
+                    observed_date TEXT NOT NULL,
+                    epss REAL NOT NULL,
+                    percentile REAL DEFAULT 0.0,
+                    PRIMARY KEY (cve_id, observed_date)
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS kev_catalog (
+                    cve_id TEXT PRIMARY KEY,
+                    vendor_project TEXT DEFAULT '',
+                    product TEXT DEFAULT '',
+                    date_added TEXT DEFAULT '',
+                    required_action TEXT DEFAULT ''
+                )
+                """
+            )
             # Ensure default workspace always exists
             conn.execute(
                 """
@@ -189,3 +211,77 @@ class WorkspaceStore:
                 (wid, limit),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def record_epss_observation(self, cve_id: str, epss: float, percentile: float = 0.0, observed_date: str | None = None) -> None:
+        cve = cve_id.strip().upper()
+        if not cve.startswith("CVE-"):
+            return
+        day = (observed_date or utc_now())[:10]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO epss_history (cve_id, observed_date, epss, percentile)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(cve_id, observed_date) DO UPDATE SET
+                    epss = excluded.epss,
+                    percentile = excluded.percentile
+                """,
+                (cve, day, float(epss), float(percentile)),
+            )
+            conn.commit()
+
+    def compute_nist_lev(self, cve_id: str, current_epss: float = 0.0) -> float:
+        """
+        Compute NIST Likely Exploited Vulnerabilities (LEV) composite probability over stored
+        per-CVE EPSS time series: LEV = 1 - product(1 - epss_t).
+        """
+        cve = cve_id.strip().upper()
+        if not cve.startswith("CVE-"):
+            return 0.0
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT epss FROM epss_history WHERE cve_id = ? ORDER BY observed_date ASC",
+                (cve,),
+            ).fetchall()
+        probs = [max(0.0, min(1.0, float(r["epss"]))) for r in rows]
+        if not probs and current_epss > 0:
+            probs = [max(0.0, min(1.0, float(current_epss)))]
+        if not probs:
+            return 0.0
+        not_exploited = 1.0
+        for p in probs:
+            not_exploited *= (1.0 - p)
+        return round(min(1.0, max(0.0, 1.0 - not_exploited)), 4)
+
+    def upsert_kev_entries(self, entries: list[dict[str, Any]]) -> int:
+        with self._connect() as conn:
+            for e in entries:
+                cve = str(e.get("cveID") or e.get("cve_id") or "").strip().upper()
+                if not cve.startswith("CVE-"):
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO kev_catalog (cve_id, vendor_project, product, date_added, required_action)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(cve_id) DO UPDATE SET
+                        vendor_project = excluded.vendor_project,
+                        product = excluded.product,
+                        date_added = excluded.date_added,
+                        required_action = excluded.required_action
+                    """,
+                    (
+                        cve,
+                        str(e.get("vendorProject") or e.get("vendor_project") or ""),
+                        str(e.get("product") or ""),
+                        str(e.get("dateAdded") or e.get("date_added") or ""),
+                        str(e.get("requiredAction") or e.get("required_action") or ""),
+                    ),
+                )
+            conn.commit()
+        return len(entries)
+
+    def get_kev_entry(self, cve_id: str) -> dict[str, Any] | None:
+        cve = cve_id.strip().upper()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM kev_catalog WHERE cve_id = ?", (cve,)).fetchone()
+            return dict(row) if row else None

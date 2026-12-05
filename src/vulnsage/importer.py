@@ -137,6 +137,13 @@ def import_uploaded_report(
         parse_json_report_bytes,
         parse_security_text,
     )
+    from .adapters.enterprise import (
+        parse_sarif_bytes,
+        parse_trivy_bytes,
+        parse_sbom_bytes,
+        parse_burp_xml,
+        parse_nessus_xml,
+    )
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -158,17 +165,30 @@ def import_uploaded_report(
     if ext == ".pdf":
         observations = parse_pdf_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
         detected_format = "pdf"
+    elif ext == ".nessus":
+        observations = parse_nessus_xml(temp_path, default_asset=default_asset)
+        detected_format = "nessus-xml"
     elif ext == ".xml":
         head = file_bytes[:4096].decode("utf-8", errors="ignore").lower()
         if "<nmaprun" in head:
             observations = parse_nmap_xml(str(temp_path))
             detected_format = "nmap-xml"
+        elif "<nessusclientdata" in head or "<reporthost" in head:
+            observations = parse_nessus_xml(temp_path, default_asset=default_asset)
+            detected_format = "nessus-xml"
+        elif "<issues" in head and "<issue>" in head:
+            observations = parse_burp_xml(temp_path, default_asset=default_asset)
+            detected_format = "burp-xml"
         elif "<report" in head or "<result>" in head or "get_reports_response" in head:
             observations = parse_openvas_xml(str(temp_path))
             detected_format = "openvas-xml"
         else:
-            # Try Nmap first, then OpenVAS, then text fallback
-            observations = parse_nmap_xml(str(temp_path)) or parse_openvas_xml(str(temp_path))
+            observations = (
+                parse_nmap_xml(str(temp_path))
+                or parse_openvas_xml(str(temp_path))
+                or parse_burp_xml(temp_path, default_asset=default_asset)
+                or parse_nessus_xml(temp_path, default_asset=default_asset)
+            )
             if not observations:
                 observations = parse_security_text(
                     file_bytes.decode("utf-8", errors="replace"),
@@ -177,9 +197,20 @@ def import_uploaded_report(
                     default_asset=default_asset,
                 )
             detected_format = "xml"
-    elif ext in (".json", ".jsonl"):
-        observations = parse_json_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
-        detected_format = "json"
+    elif ext in (".sarif", ".json", ".jsonl"):
+        head_txt = file_bytes[:4096].decode("utf-8", errors="ignore")
+        if ext == ".sarif" or ('"runs"' in head_txt and ('"tool"' in head_txt or 'sarif' in head_txt.lower())):
+            observations = parse_sarif_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+            detected_format = "sarif"
+        elif '"ArtifactName"' in head_txt and '"Results"' in head_txt:
+            observations = parse_trivy_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+            detected_format = "trivy-json"
+        elif '"bomFormat"' in head_txt or '"spdxVersion"' in head_txt:
+            observations = parse_sbom_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+            detected_format = "sbom-json"
+        else:
+            observations = parse_json_report_bytes(file_bytes, filename=safe_name, default_asset=default_asset)
+            detected_format = "json"
     else:
         text = file_bytes.decode("utf-8", errors="replace")
         observations = parse_security_text(text, source_name="text-report", filename=safe_name, default_asset=default_asset)
