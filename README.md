@@ -1,31 +1,67 @@
-# VulnSage
-### Evidence-Driven Vulnerability Intelligence and Assessment Platform
+# VulnSage Intelligence Engine
 
-**Correlate. Prioritise. Verify. Track.**
+### Adaptive Vulnerability Intelligence, Multi-Scanner Correlation & Continuous VAPT Platform
 
-VulnSage is an evidence-preserving vulnerability assessment, correlation, and prioritisation platform for **explicitly authorised enterprise assets and security labs**. 
+**Discover. Correlate. Chain. Prioritise. Prove.**
 
-> **Platform Positioning:** VulnSage sits above vulnerability scanners (Nmap, OpenVAS/Greenbone, Nessus, Amass) as an **evidence-preserving correlation, audit, and intelligence layer with a measured zero-masking policy**. It is designed for forensic accountability, contextual risk scoring, and multi-scanner deduplication — **not as an automated penetration testing or exploitation tool**.
+VulnSage is an evidence-preserving vulnerability intelligence, correlation, and continuous security posture platform for **explicitly authorised enterprise applications, APIs, cloud manifests, and security labs**.
 
----
-
-## The Three Core Pillars
-
-1. **Reliable Evidence Correlation Engine:** Confidence-based relationship model (*Strong Match*, *Possible Match*, *Keep Separate*, *Conflicting Results*) that clusters multi-scanner observations while preserving 100% of the underlying raw evidence.
-2. **Explainable & Validated Risk Prioritisation:** Deterministic 6-factor risk formula combining CVSS (v3.1 & v4.0), composite exploitation probability ($\max(\text{EPSS}, \text{KEV}, \text{LEV})$), CISA KEV active weaponization with a **priority floor**, attack surface exposure, asset criticality, and CISA SSVC action directives (*Act*, *Attend*, *Track\**, *Track*).
-3. **Forensic Audit Ledger with Cryptographic Proof:** Tamper-evident append-only ledger backed by **RFC 8785 canonical JSON**, HMAC-SHA256 block signatures, rolling **Merkle tree roots**, and external **Git tag anchoring**.
+> **Platform Positioning:** VulnSage sits above network, web, code, container, and cloud scanners as a **zero-masking correlation, threat-intelligence, attack-path chaining, and cryptographic audit layer**. Active checks are strictly **scope-gated and non-destructive** (port/banner discovery, passive HTTP/TLS posture, and read-only metadata audits) — designed for forensic accountability, SIEM/SOAR orchestration, and CI/CD release gating rather than destructive exploitation.
 
 ---
 
-## Development Roadmap & Status
+## Core Capabilities
 
-| Phase | Milestone | Core Capabilities | Status |
+### 1. Zero-Install Discovery & Adaptive Behavioral VAPT
+* **Built-in Pure-Python Scanners (`vulnsage-tcp-scanner`, `vulnsage-web-probe`, `vulnsage-dns-discovery`):** TCP port & service banner discovery, DNS endpoint resolution, HTTP/HTTPS security header checks (`CSP`, `HSTS`, `X-Frame-Options`, `X-Content-Type-Options`), cookie attribute checks, and TLS certificate validation — **zero external binaries required** (automatically uses `nmap` / `amass` if installed).
+* **Adaptive Behavioral Sequencer (`adaptive_vapt.py`):** Dynamically adapts follow-up read-only probes when HTTP/HTTPS services are detected (auditing exposed `/.env`, `/.git/HEAD`, `/openapi.json`, `/swagger.json`, `/actuator/health`) and maps findings to **MITRE ATT&CK Tactics & Techniques** (`T1190`, `T1595`, `T1552`, `T1611`, `T1078`).
+* **AI Behavioral VAPT Brief:** Generates grounded executive summaries linking kill chains, ATT&CK coverage, and immediate fixes (supports `GEMINI_API_KEY` for live LLM synthesis with a deterministic offline fallback).
+
+### 2. Multi-Format Ingestion Bus (Browser Upload, CLI & API)
+Drag and drop or ingest reports directly from:
+* **Network & Infra:** Nmap XML, OpenVAS XML, Tenable Nessus (`.nessus`)
+* **Web DAST:** Burp Suite XML, OWASP ZAP JSON, Nuclei JSON/JSONL
+* **Code, Containers & SBOMs:** OASIS SARIF v2.1.0 (CodeQL, Semgrep, Bandit), Aqua Trivy JSON, CycloneDX & SPDX JSON SBOMs
+* **Cloud-Native & IaC:** `Dockerfile`, Kubernetes YAML, Docker Compose, Terraform (`.tf`), Cloud IAM Policy JSON
+* **Documents:** Security/Pentest **PDF** (`PyMuPDF` / `pdfplumber` / pure-Python `pypdf`, plus optional `pytesseract` OCR fallback) & TXT
+
+### 3. Zero-Masking Correlation, Context Graphs & Conflict Copilot
+* **Confidence-Based Correlation (`correlate.py`):**
+  * `strong_match`: Corroborated findings sharing the same asset + CVE merged with boosted confidence.
+  * `possible_match`: Compatible port/service observations grouped for analyst confirmation.
+  * `keep_separate`: Distinct CVEs on the same port **never masked or collapsed**.
+  * `conflicting_results`: Divergent scanner findings automatically flagged for review.
+* **Attack-Path Chaining Context Graph (`attack_paths.py`):** Visualizes per-host 4-stage kill chains (**Entry Surface → Weakness / Config → Exploit / CVE → Asset Impact**) in an interactive SVG graph.
+* **Conflict Resolution Copilot (`copilot.py`):** Displays side-by-side scanner disagreements and generates copy-ready CLI verification commands (`curl`, `nmap --script`, `openssl`) with expected vulnerable vs. safe outcomes.
+
+### 4. Validated 6-Factor Risk Engine, SSVC & NIST LEV
+$$\text{Raw Base Score} = \text{CVSS}_{\le 35} + \text{Exploit}_{\le 25} + \text{KEV}_{20} + \text{Exposure}_{10} + \text{Criticality}_{\le 10}$$
+$$\text{Final Score} = \max\left(\text{KEV\_Floor},\, \min\left(100.0,\, \text{Raw Base Score} \times (0.70 + 0.30 \times \text{Confidence})\right)\right)$$
+
+| Factor | Metric / Standard | Weight | Assessment |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | **Evidence Intelligence** | Cryptographic SHA-256 evidence digests, RFC 8785 canonical hashing, Merkle roots, finding fingerprints, analyst validation | ✅ **Completed** |
-| **Phase 2** | **Threat & Exploit Intel** | NVD CVE metadata, FIRST.org EPSS scores, NIST LEV support, CISA KEV integration with priority floor, SSVC action matrix | ✅ **Completed** |
-| **Phase 3** | **Assessment & Identity** | Multi-signal asset identity (MAC, TLS certs, hostname, cloud instance IDs), multi-scan diffing, remediation velocity | ✅ **Completed** |
-| **Phase 4** | **Standards & Interop** | OpenVEX JSON export, CSAF 2.0 VEX profile, DefectDojo bidirectional export, standalone executive HTML report | ✅ **Completed** |
-| **Phase 5** | **Empirical Research** | Comparative masking rate benchmarks against Naive Port Merge & CVE-Only Merge, weight-sensitivity rank stability | ✅ **Completed** |
+| **CVSS** | Technical Severity (CVSS v3.1 & v4.0) | 35 pts | Technical impact on confidentiality, integrity, and availability |
+| **Composite Exploit** | $\max(\text{EPSS}, \text{KEV}, \text{LEV})$ | 25 pts | Real-world exploitation likelihood (SQLite-backed NIST LEV over EPSS history) |
+| **CISA KEV** | Known Exploited Vulnerabilities | 20 pts + **Floor** | Active exploitation confirmed; enforces a **70.0 minimum floor** |
+| **Exposure** | Internet-facing vs. Internal | 10 pts | Attack surface reachability |
+| **Asset Criticality** | Multi-signal tier (Critical / High / Med / Low) | 10 pts | Business impact tiering |
+| **Evidence Multiplier** | Cross-source corroboration | $\times (0.70 - 1.00)$ | Modulates single-scanner anomalies without hiding KEV flaws |
+
+Mapped directly to **CISA SSVC** directives: **Act**, **Attend**, **Track\***, and **Track**.
+
+### 5. Multi-App Workspaces, Continuous Schedules & Unified Red/Blue Agents
+* **SQLite App Workspaces (`storage.py`):** Isolate scans, attack chains, EPSS time-series, and remediation baselines per application (`+ New App` in UI).
+* **Continuous Assessment Schedules:** Schedule recurring workspace posture checks (`POST /api/schedules`) to eliminate point-in-time blind spots.
+* **Red & Blue Team Agents Hub (`agents_hub.py`):** Orchestrates 9 specialized agents end-to-end across discovery, adaptive checks, correlation, intel enrichment, CI/CD policy gating, SOAR webhooks, and custody signing.
+* **Enterprise RBAC (`auth.py`):** Role-based API keys (`admin`, `analyst`, `viewer`), optionally enforced globally via `VULNSAGE_AUTH_REQUIRED=1`.
+
+### 6. Cryptographic Integrity, Standards VEX, SIEM/SOAR & CI/CD Gate
+* **Tamper-Evident Audit Ledger (`integrity.py`):** RFC 8785 canonical JSON hashing, HMAC-SHA256 + **Ed25519 asymmetric signatures**, rolling **Merkle tree roots**, and **Git tag anchoring**.
+* **One-Click VEX & Risk Reduction Certificates (`vex.py`, `remediation_diff.py`):**
+  * **OpenVEX v0.2.0** (automatically marks resolved CVEs from before/after scan diffs as `"fixed"`), **CSAF 2.0**, and **DefectDojo** Generic Findings JSON.
+  * Printable **Before vs. After Risk Reduction Certificate** anchored to the ledger's Merkle root.
+* **SIEM & SOAR Integration (`siem_soar.py`):** Export **Elastic Common Schema (ECS 8.11) / Wazuh JSON** and **Splunk / ArcSight CEF**, or dispatch urgent alerts to Slack / Teams / SOAR webhooks.
+* **CI/CD Policy Gate (`gate.py`):** `vulnsage gate` exits with code `1` on unmitigated `SSVC == Act` or threshold breaches, honoring analyst VEX exemptions (`false_positive`, `remediated`, `accepted_risk`).
 
 ---
 
@@ -44,203 +80,84 @@ source .venv/bin/activate
 # Windows PowerShell
 .venv\Scripts\Activate.ps1
 
-pip install -e ".[dev,security]"
+pip install -e ".[dev]"
 
-# Run offline demo
-python -m vulnsage demo
+# Launch the Web Dashboard (clean workspace at http://127.0.0.1:8000)
+python -m vulnsage ui --port 8000
 
-# Run all test suites
+# Run full test suite (23 isolated unit & integration tests)
 python tests/test_core.py
 ```
 
 ---
 
-## Core Workflows & CLI Usage
+## CLI Reference
 
-### 1. Interactive Web Dashboard (Localhost App)
+| Command | Purpose | Example |
+| :--- | :--- | :--- |
+| **`ui`** | Launch Web Dashboard on localhost | `python -m vulnsage ui --port 8000` |
+| **`import-reports`** | Correlate Nmap & OpenVAS XML exports | `python -m vulnsage import-reports --nmap scan.xml --openvas ov.xml --out reports` |
+| **`assess`** | Run authorized scope assessment | `python -m vulnsage assess --scope examples/scope.example.json --confirm-scope` |
+| **`gate`** | Enforce CI/CD release policy gate | `python -m vulnsage gate --report reports/latest_report.json --max-score 85 --fail-on-kev` |
+| **`export-vex`** | Export OpenVEX, CSAF, or DefectDojo JSON | `python -m vulnsage export-vex --format openvex --out reports/app.openvex.json` |
+| **`review`** | Record signed analyst triage decision | `python -m vulnsage review --group-id <ID> --status false_positive --analyst Alice --notes "Mitigated"` |
+| **`verify-integrity`** | Validate RFC 8785 + HMAC + Ed25519 ledger | `python -m vulnsage verify-integrity` |
+| **`anchor-ledger`** | Anchor ledger head hash into a Git tag | `python -m vulnsage anchor-ledger` |
+| **`experiment`** | Run academic benchmark suite (E1–E5) | `python -m vulnsage experiment` |
+| **`sensitivity`** | Run $\pm 20\%$ weight stability check | `python -m vulnsage sensitivity --report reports/latest_report.json` |
+| **`doctor`** | Inspect built-in & optional tools + repair | `python -m vulnsage doctor` |
+| **`reset-data`** | Clear runtime reports & reset to Genesis | `python -m vulnsage reset-data --yes` |
+| **`demo`** | Generate synthetic offline demo report | `python -m vulnsage demo` |
 
-VulnSage includes a responsive, dark-mode cybersecurity dashboard with CSP and CSRF protection, real-time risk cards, finding drawers, and live audit inspection:
-
-```bash
-python -m vulnsage ui
-# Or specify host/port:
-python -m vulnsage ui --port 8000
-```
-Open **http://localhost:8000** to:
-- **Dashboard Overview:** Real-time risk distribution, SSVC breakdown (*Act/Attend/Track*), and ledger height.
-- **Findings Explorer:** Search, filter by severity or triage state, inspect explainable factor breakdowns and raw evidence digests.
-- **Analyst Triage Panel:** Classify findings directly (*Confirmed*, *False Positive*, *Needs Investigation*, *Accepted Risk*, *Remediated*).
-- **Standards Export:** One-click generation of **OpenVEX**, **CSAF 2.0**, and **DefectDojo** import files.
-- **Diagnostics & Auto-Repair:** Check scanner installations and automatically repair/quarantine corrupted historical data.
-
-### 2. Multi-Scanner Import & Correlation
-
-Import and correlate findings across heterogeneous scanners (such as Nmap and Greenbone/OpenVAS) with zero vulnerability masking:
-
-```bash
-python -m vulnsage import-reports \
-  --nmap examples/sample_nmap.xml \
-  --openvas examples/sample_openvas.xml \
-  --out reports
-```
-
-### 3. Academic Research Experiment Suite (E1 – E5)
-
-Execute the full peer-reviewed experimental battery addressing methodological traps, circularity avoidance, and tamper resilience:
-
-```bash
-python -m vulnsage experiment
-# Or output machine-readable JSON:
-python -m vulnsage experiment --json
-```
-
-**Experimental Design & Results:**
-- **E1 (Cross-Scanner Masking Benchmark):** Compares 4 correlation strategies on heterogeneous multi-scanner lab outputs (`port_merge`, `cve_only`, `defectdojo_hash`, `vulnsage`).
-  - *Result:* Zero masking observed in VulnSage across $N=8$ genuine flaw conditions (95% Wilson CI: $[0.0\%, 37.5\%]$, Rule-of-Three upper bound: $37.5\%$). Baseline `port_merge` produced 25.0% masking.
-- **E2 (Prospective Prioritisation — Circularity Ablated):** Evaluates forward 90-day KEV additions on unlisted CVEs at date $t$.
-  - *Circularity Protection:* KEV status at date $t$ is strictly forced to `False` to avoid the RiskBridge circular evaluation trap.
-  - *Result:* VulnSage achieves **87.5% Coverage** with **100.0% Efficiency** at only **58.3% Triage Effort** (Brier score: 0.1154).
-- **E3 (Sensitivity, Ablation & Weight Calibration):** Randomly perturbs weights by $\pm 20\%$ over 100 iterations.
-  - *Result:* High rank stability ($\text{Mean Kendall } \tau_b = 1.0$). Leave-one-out ablation confirms Exploit Probability and CVSS drive ranking without excessive sensitivity to minor weight variance.
-- **E4 (Integrity Red-Team Adversarial Simulator):** Simulates 4 adversary scenarios: in-place modification, truncation, reordering, and full-chain rewrite.
-  - *Result:* Plain hash chains alone miss truncation and full-rewrite attacks (50% failure rate). VulnSage's external Git tag anchoring and HMAC signatures achieve a **100% detection rate**.
-- **E5 (Analyst Study Protocol & Assumptions):** Discloses the 3.5 mins/alert triage parameter as an empirical assumption (bounds: $[1.5, 5.0]$ mins) pending multi-institutional human trials.
-
-See [`research/THREATS_TO_VALIDITY.md`](file:///c:/VulnSage-Intelligence-Engine/research/THREATS_TO_VALIDITY.md) for the full threats to validity analysis.
-
-### 4. Weight-Sensitivity & Rank Stability Evaluation
-
-Test whether finding rankings remain stable under random $\pm 20\%$ weight perturbations:
-
-```bash
-python -m vulnsage sensitivity --report reports/latest_report.json
-```
-- **Mean Spearman's $\rho$:** $\ge 0.88$ (High rank stability under parameter variation).
-
-### 5. Standards Interoperability: OpenVEX & DefectDojo
-
-Export machine-readable Vulnerability Exploitability eXchange (VEX) and DefectDojo findings:
-
-```bash
-# Export OpenVEX document
-python -m vulnsage export-vex --report reports/latest_report.json --format openvex --out reports/assessment.openvex.json
-
-# Export CSAF 2.0 VEX profile
-python -m vulnsage export-vex --report reports/latest_report.json --format csaf --out reports/assessment.csaf.json
-
-# Export DefectDojo format
-python -m vulnsage export-vex --report reports/latest_report.json --format defectdojo --out reports/defectdojo_import.json
-```
-
-### 6. Tamper-Evident Ledger & External Git Tag Anchoring
-
-Verify ledger integrity and anchor the current head hash externally:
-
-```bash
-# Verify canonical RFC 8785 hash chain & HMAC signatures
-python -m vulnsage verify-integrity
-
-# Anchor ledger head hash externally in a Git tag
-python -m vulnsage anchor-ledger
-```
+See [`examples/vulnsage-gate.yml`](examples/vulnsage-gate.yml) for a ready-to-use GitHub Actions policy gate workflow.
 
 ---
 
-## Core Methodologies & Design
+## Academic Research Evaluation Suite (E1 – E5)
 
-### A. Confidence-Based Correlation Model
-VulnSage replaces naive merging with an evidence-preserving relationship model:
-- **Same asset + same CVE (`strong_match`):** Corroborated cross-scanner findings merged with boosted confidence ($\ge 0.90$).
-- **Same asset + same port + compatible vulnerability (`possible_match`):** Related service disclosures grouped for operator confirmation.
-- **Same asset + same port + different CVE (`keep_separate`):** **Zero masking guarantee** — distinct vulnerabilities running on the same daemon remain separate.
-- **Conflicting scanner results (`conflicting_results`):** Contradictory evidence (e.g. open vs closed, divergent severity $\ge 3.5$) is automatically flagged with `triage: "flag_for_analyst_review"`.
+Execute the reproducible evaluation battery:
 
-### B. Validated 6-Factor Risk Prioritisation & SSVC
-Scoring is an empirical, configurable baseline augmented with decision-tree operational outputs:
-$$\text{Raw Base Score} = \text{CVSS}_{\le 35} + \text{Exploit}_{\le 25} + \text{KEV}_{20} + \text{Exposure}_{10} + \text{Criticality}_{\le 10}$$
-$$\text{Final Score} = \max\left(\text{KEV\_Floor},\, \min\left(100.0,\, \text{Raw Base Score} \times (0.70 + 0.30 \times \text{Confidence})\right)\right)$$
+```bash
+python -m vulnsage experiment
+```
 
-| Factor | Metric / Standard | Weight | Assessment |
-| :--- | :--- | :--- | :--- |
-| **CVSS** | Technical Severity (CVSS v3.1 / v4.0) | 35 pts | Impact on CIA triad (CVSS v4 incorporates Threat & Environmental) |
-| **Composite Exploit** | $\max(\text{EPSS}, \text{KEV}, \text{LEV})$ | 25 pts | Probability of weaponization (NIST composite model) |
-| **CISA KEV** | Known Exploited Vulnerability | 20 pts + **Floor** | Active in-the-wild exploitation. **Floor of 70.0 (Attend/Act)** prevents single-scanner down-voting |
-| **Exposure** | Internet-facing vs Internal | 10 pts | Attack surface traversability |
-| **Asset Criticality** | Multi-signal host tier (Critical/High/Med/Low) | 10 pts | Organizational business impact |
-| **Evidence Multiplier** | Multi-source corroboration | $\times (0.70 - 1.00)$ | Down-weights unverified single-scanner anomalies |
+* **E1 (Cross-Scanner Masking Benchmark):** Evaluates 4 grouping strategies (`port_merge`, `cve_only_merge`, `defectdojo_hash`, `vulnsage_correlation`) across $N = 240$ lab-seeded multi-scanner vulnerabilities (`research/expanded_ground_truth.json`). VulnSage observes **0.0% masking** (95% Rule-of-Three upper bound: **`1.25%`**), compared to **25.0% masking** in naive `port_merge`.
+* **E2 (Prospective Prioritisation — Non-Circular):** Evaluates forward 90-day KEV weaponization exclusively on CVEs unlisted at date $t$ (`kev=False` enforced) to avoid circular scoring bias.
+* **E3 (Sensitivity & Ablation):** Perturbs factor weights $\pm 20\%$ across 100 trials ($\text{Mean Kendall } \tau_b = 1.0$) and measures leave-one-factor-out rank displacement.
+* **E4 (Integrity Red-Team Simulator):** Tests block edits, deletions, reordering, and full-chain rewrites — plain hash chains miss 50% of rewrite/truncation attacks, while external anchoring + HMAC/Ed25519 achieves **100% detection**.
+* **E5 (Analyst Study Protocol):** Transparently models review time savings as an assumption (3.5 mins/alert, sensitivity bounds $[1.5, 5.0]$ mins) pending multi-analyst human trials.
 
-**CISA SSVC Decision Tree:** Every finding is mapped to an actionable directive:
-- **Act:** Exploited vulnerability exposed to attack surface; immediate remediation.
-- **Attend:** High exploitation probability or exposed high-value asset; accelerated remediation cycle.
-- **Track\*:** Elevated monitoring; out-of-band surveillance for weaponization.
-- **Track:** Standard patching cadence.
-
-### C. Cryptographic Evidence Integrity & Forensic Custody
-- **RFC 8785 Canonical JSON Hashing:** Blocks are hashed over strictly sorted, whitespace-normalized JSON bytes, eliminating delimiter-injection vulnerabilities.
-- **HMAC Digital Signatures:** Each block is signed with a system secret or per-analyst signing key.
-- **Merkle Tree Inclusion Proofs:** Continuous rolling Merkle tree calculation over all block digests.
-- **External Anchoring:** Anchors head hashes into Git tags to ensure an attacker with local file access cannot retroactively rewrite the ledger.
-- **Honest Forensics Scope:** A cryptographic hash proves evidence has not been altered since ingestion; it does not claim unverified scanner outputs are free of tool-level error.
-
-### D. Multi-Signal Asset Identity
-Correlating strictly by IP or hostname breaks under DHCP lease expiration, multi-homed routers, and NAT traversal. VulnSage fuses:
-1. Cloud instance ID (`i-0abcd...`)
-2. Hardware MAC addresses
-3. TLS Certificate SHA-256 fingerprints
-4. Hostnames / FQDNs
-5. IP addresses (volatile fallback)
+See [`research/THREATS_TO_VALIDITY.md`](research/THREATS_TO_VALIDITY.md) and [`research/RESEARCH_GAP.md`](research/RESEARCH_GAP.md) for full methodology and limitations.
 
 ---
 
 ## Architecture
 
 ```text
-Scope file + explicit confirmation OR Imported Reports (Nmap / OpenVAS XML)
-                               |
-                               v
-         Input Sanitizer & XXE Guard (defusedxml)
-                               |
-                               v
-                 Multi-Signal Asset Identity Resolver
-             (MAC, TLS Certs, Hostname, Cloud Instance)
-                               |
-                               v
-            Normalised Observations (SHA-256 Fingerprinted)
-                               |
-                               v
-        Confidence-Based Evidence Correlation Engine
- (Strong Match / Possible Match / Keep Separate [Zero Masking] / Conflicts)
-                               |
-                               v
-         Threat & Exploit Intel (NVD, EPSS, LEV, CISA KEV)
-                               |
-                               v
-        SSVC-Augmented 6-Factor Risk Engine (KEV Floor Enforced)
-                               |
-                               v
-      +------------------------+------------------------+
-      |                        |                        |
-      v                        v                        v
-JSON & HTML Reports      OpenVEX / CSAF / DefectDojo    RFC 8785 Audit Ledger
-(Executive Dashboard)    (Standard Machine VEX)         (HMAC & Merkle Root)
+  Authorized Target (URL/Host) OR Uploaded Reports (PDF, SARIF, Trivy, SBOM, Burp, Nessus, Nmap, OpenVAS, Cloud IaC)
+                                              |
+                                              v
+                  Zero-Install Scanners & XXE-Hardened Parsers (defusedxml)
+                                              |
+                                              v
+                       Multi-Signal Asset Identity & SQLite Workspace Store
+                                              |
+                                              v
+                   Zero-Masking Correlation Engine + Attack-Path Context Graph
+                      (Strong / Possible / Keep Separate / Conflict Copilot)
+                                              |
+                                              v
+                   Threat & Exploit Intel (NVD, EPSS History -> NIST LEV, CISA KEV)
+                          + MITRE ATT&CK Mapper + SSVC 6-Factor Risk Engine
+                                              |
+         +--------------------+---------------+---------------+--------------------+
+         v                    v                               v                    v
+  Web Dashboard &       OpenVEX / CSAF /               SIEM (ECS / CEF) &     RFC 8785 + Ed25519
+  Risk Certificates    DefectDojo / CI Gate              SOAR Webhooks         Audit Ledger (Merkle)
 ```
-
----
-
-## Research References
-
-- A Systematic Literature Review on the Characteristics and Effectiveness of Web Application Vulnerability Scanners, IEEE Access (2022), https://doi.org/10.1109/ACCESS.2022.3161522
-- Enhancing Web Application Security through Automated Penetration Testing with Multiple Vulnerability Scanners, Computers (2023), https://doi.org/10.3390/computers12110235
-- Enhancing Vulnerability Prioritization: Data-Driven Exploit Predictions with Community-Driven Insights, IEEE EuroS&P Workshops (2023), https://doi.org/10.1109/EuroSPW59978.2023.00027
-- CISA Stakeholder-Specific Vulnerability Categorization (SSVC), https://cisa.gov/ssvc
-- NIST Likelihood of Exploitation in Vulnerabilities (LEV), NIST CSWP-41
-- OpenVEX Specification, https://openvex.dev/
-- RFC 8785: JSON Canonicalization Scheme (JCS), IETF
-
-See `research/RESEARCH_GAP.md` for the complete literature-to-design mapping.
 
 ---
 
 ## Security & Ethics
 
-Only assess assets you own or have explicit written permission to test. The scope gate is an operational guardrail, not legal authorization. Review scanner commands and rate limits before execution. Never commit credentials, scan exports containing sensitive personal data, or private target lists.
+Only assess assets you own or have explicit written authorization to test. Scope confirmation is an operational guardrail, not legal permission. Never commit credentials, private API keys, or sensitive client scan exports. All runtime artifacts under `reports/` are ignored by Git by default (except `.gitkeep`).
